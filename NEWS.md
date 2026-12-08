@@ -1,4 +1,4 @@
-# zusmt 0.1.0
+# zusmt (development version)
 
 * First release. Problems are written in 'SMT-LIB' text; a term-building API is
   planned for a later version.
