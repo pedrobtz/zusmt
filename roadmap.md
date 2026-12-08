@@ -351,7 +351,7 @@ something false.
 
 Exit: **met** — check clean with no notes, tarball 496K with the vignette.
 
-## Stage 9 — CRAN submission — **prepared** (PR #8)
+## Stage 9 — v0.1.0 readiness — **done** (PR #8)
 
 - **Re-enable the `nosuggests` leg** (`.github/workflows/R-CMD-check.yaml`). Off since Stage 8, and
   it is the leg rather than the package: CRAN builds the tarball once with Suggests present and runs
