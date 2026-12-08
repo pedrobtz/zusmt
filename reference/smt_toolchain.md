@@ -27,7 +27,7 @@ smt_toolchain()
 #> [1] 202002
 #> 
 #> $compiler
-#> [1] "gcc 13.3.0"
+#> [1] "gcc 15.2.0"
 #> 
 #> $gmp_version
 #> [1] "6.3.0"
