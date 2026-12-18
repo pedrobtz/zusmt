@@ -120,6 +120,11 @@ BISON=/usr/local/opt/bison/bin/bison ./tools/vendor.sh   # macOS system bison is
 - `tools/objects.sh` regenerates the object list in `src/Makevars.in` **from upstream's
   CMakeLists.txt files**, not from `find`: v2.9.2 ships four `.cc` files it does not build, and they
   do not compile.
+- patch rule 17 marks the seven zero-size trailing arrays (`T args[0]`, `Clause::data`, ...) with
+  `__extension__`. GCC's `-Wpedantic` flags each one as a significant install warning, which fails
+  the `ubuntu-gcc16` and Windows legs; clang accepts the idiom silently. The layout must not
+  change (sizes are `sizeof(Class)` plus the tail), so no `[1]` and no flexible array member.
+  After a bump, check with `x86_64-w64-mingw32-g++ -Wall -pedantic -fsyntax-only`.
 - checksums are taken last, over the patched tree, excluding `.o` files — R compiles in place, so a
   built tree carries objects inside `src/opensmt/`.
 

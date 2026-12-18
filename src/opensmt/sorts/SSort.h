@@ -107,7 +107,7 @@ private:
     SSymRef symRef;
     sortid_t uniq_id;
     uint32_t size;
-    SRef args[0];
+    __extension__ SRef args[0];  /* zusmt: patch rule 17 */
 };
 
 struct SortKey {

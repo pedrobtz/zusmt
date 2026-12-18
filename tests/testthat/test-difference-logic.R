@@ -4,10 +4,6 @@
 # satisfiable problem (#29). Such input is now refused before it reaches the
 # solver, with a class of its own.
 
-expect_unsupported <- function(solver, text) {
-  expect_error(smt_assert(solver, text), class = "zusmt_unsupported_input")
-}
-
 test_that("a sum of two variables is refused under QF_IDL, not misread", {
   s <- smt_solver("QF_IDL")
   smt_assert(s, "(declare-const x Int) (declare-const y Int) (declare-const z Int)")

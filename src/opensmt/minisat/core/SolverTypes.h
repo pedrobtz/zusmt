@@ -144,7 +144,7 @@ class Clause {
         unsigned reloced   : 1;
         unsigned glue      : 3;
         unsigned size      : 24; }                            header;
-    union { Lit lit; float act; uint32_t abs; CRef rel; } data[0];
+    __extension__ union { Lit lit; float act; uint32_t abs; CRef rel; } data[0];  /* zusmt: patch rule 17 */
 
     friend class ClauseAllocator;
 

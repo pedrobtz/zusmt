@@ -45,7 +45,7 @@ private:
     struct {
         unsigned sz        : 30;
         unsigned proc      : 2; } header;
-    union { SNRef s; PTRef t; } vars[0];
+    __extension__ union { SNRef s; PTRef t; } vars[0];  /* zusmt: patch rule 17 */
     TargetVarList(vec<PTRef>&& _children);
 public:
     bool      unprocessed()        const  { return header.proc == 0; }

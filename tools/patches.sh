@@ -365,6 +365,42 @@ patch_exact logics/ArithLogic.cc \
   's|std::ranges::any_of(poly, |std::any_of(poly.begin(), poly.end(), |' \
   'polyToPTRefSubstitution(): iterator-pair any_of for libc++ 14'
 
+# 17. Trailing arrays declared with a zero bound. Seven classes (Sort, Pterm,
+#    Symbol, Enode, IteToSwitch's Node, Clause, TargetVarList) are allocated in
+#    a RegionAllocator with their elements laid out after the fixed fields,
+#    and name that tail with `T x[0]`. ISO C++ forbids a zero-size array, so
+#    GCC's -Wpedantic reports each one as a significant warning at install --
+#    which fails R CMD check under the r-actions container-makevars (gcc16) and
+#    on Windows, where the runner adds -pedantic too. Clang accepts the idiom
+#    silently, which is why only those legs failed.
+#    The layout is the point and cannot move: sizes are computed as
+#    sizeof(Class) plus the tail, so `[1]` or a flexible array member (also
+#    ISO-forbidden) would change them. `__extension__` is the documented way to
+#    say that a GNU extension is meant; it is a keyword that GCC and clang both
+#    accept, not a diagnostic pragma, and it changes no code.
+echo "    zero-size trailing arrays (GCC -Wpedantic):"
+patch_exact sorts/SSort.h \
+  's/^    SRef args\[0\];/    __extension__ SRef args[0];  \/* zusmt: patch rule 17 *\//' \
+  'Sort::args'
+patch_exact pterms/Pterm.h \
+  's/^    PTRef args\[0\];/    __extension__ PTRef args[0];  \/* zusmt: patch rule 17 *\//' \
+  'Pterm::args'
+patch_exact symbols/Symbol.h \
+  '/\/\/ This has to be the last/{n;s/^    union {$/    __extension__ union {  \/* zusmt: patch rule 17 *\//;}' \
+  'Symbol::args'
+patch_exact tsolvers/egraph/Enode.h \
+  's/^    ERef args\[0\];/    __extension__ ERef args[0];  \/* zusmt: patch rule 17 *\//' \
+  'Enode::args'
+patch_exact itehandler/IteToSwitch.h \
+  's/^    Tail tail\[0\];/    __extension__ Tail tail[0];  \/* zusmt: patch rule 17 *\//' \
+  'Node::tail'
+patch_exact minisat/core/SolverTypes.h \
+  's/^    union { Lit lit; float act; uint32_t abs; CRef rel; } data\[0\];/    __extension__ union { Lit lit; float act; uint32_t abs; CRef rel; } data[0];  \/* zusmt: patch rule 17 *\//' \
+  'Clause::data'
+patch_exact logics/SubstLoopBreaker.h \
+  's/^    union { SNRef s; PTRef t; } vars\[0\];/    __extension__ union { SNRef s; PTRef t; } vars[0];  \/* zusmt: patch rule 17 *\//' \
+  'TargetVarList::vars'
+
 # A class- or namespace-scope thread_local of non-trivial type is the whole
 # mingw link failure above, and a version bump could reintroduce one in a file
 # nothing here patches. Cheap to assert, and it needs no linker.
