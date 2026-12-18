@@ -99,7 +99,7 @@ private:
      * Pointer to the end of object, where ENodeAllocator allocated enough space for Enode's children and
      * their use-vector indices.
      */
-    ERef args[0];
+    __extension__ ERef args[0];  /* zusmt: patch rule 17 */
 
     friend class EnodeAllocator;
     Enode(SymRef symbol, span<ERef> children, ERef myRef, PTRef ptr);

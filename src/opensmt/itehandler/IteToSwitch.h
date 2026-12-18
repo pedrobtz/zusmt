@@ -66,7 +66,7 @@ private:
     uint32_t id : 30;
     bool type : 1;
     PTRef term;
-    Tail tail[0];
+    __extension__ Tail tail[0];  /* zusmt: patch rule 17 */
 };
 
 class NodeAllocator : public RegionAllocator<uint32_t> {

@@ -144,7 +144,7 @@ private:
     SymId id;
 
     // This has to be the last
-    union {
+    __extension__ union {  /* zusmt: patch rule 17 */
         SRef sort;
         SymRef rel;
     } args[0];

@@ -177,7 +177,7 @@ private:
     } header;
     PTId id;
     SymRef sym;
-    PTRef args[0]; // Either the terms or the relocation reference
+    __extension__ PTRef args[0];  /* zusmt: patch rule 17 */ // Either the terms or the relocation reference
 };
 
 class PtPair {

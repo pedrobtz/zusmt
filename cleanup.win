@@ -1,0 +1,5 @@
+#!/bin/sh
+# R CMD build on Windows runs cleanup.win, not cleanup. Without it the objects
+# the vignette build compiles in src/opensmt/ ship in the tarball and R CMD
+# check reports "Found the following apparent object files/libraries".
+exec sh ./cleanup

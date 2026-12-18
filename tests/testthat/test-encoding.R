@@ -1,9 +1,3 @@
-# SMT-LIB symbols are not ASCII-only: |naive| with a diaeresis is a legal
-# quoted symbol. Written with \u escapes so this file stays ASCII -- the
-# characters are what the test needs, not the bytes in the source.
-NAIVE <- "naïve"   # naïve
-CAFE <- "café"     # café
-
 test_that("non-ASCII symbols survive the round trip into the model", {
   s <- smt_solver("QF_LIA")
   smt_assert(s, sprintf("(declare-const |%s| Int) (assert (= |%s| 7))", NAIVE, NAIVE))
