@@ -61,3 +61,27 @@ a 20,000-long chain of `define-fun`s, each three levels deep, crashed
   memory while freeing a tree calls `std::terminate`.
 - The recursion sites must be re-audited at each OpenSMT bump. A new
   recursive function needs a line in rule 18.
+
+## A tracing SAT solver in a forked process
+
+Settled on 30 December 2026 by #60.
+
+A proof file belongs to the process that called `sat_trace_proof()`. The
+handle records that process's id. In any other process, which on Unix means
+a fork, every call that could write a proof step or close the file is an
+error: `sat_add()`, `sat_solve()`, `sat_simplify()`, `sat_constrain()`,
+`sat_reserve()` when it declares variables, `sat_conclude()` and
+`sat_close_proof()`. The finalizer gives the child's copy of the stream up
+without writing it: it points the descriptor at `/dev/null`, then closes the
+`FILE`, so neither `fclose` nor an `exit()` that flushes every stream can
+write the parent's buffered steps a second time. If `/dev/null` cannot be
+opened, the stream is left open and unflushed, a leak in the child rather
+than a corrupt proof.
+
+This is the owner guard the sibling packages use: mdbx and zuhttp also
+abandon, and refuse to use, what a foreign process inherited. Refusing
+in the child, rather than letting it solve without a proof, keeps the
+contract of `sat_trace_proof()`: every step of a traced solver is in the
+proof. A solver that is not tracing owns no OS resource, so it works in a
+child as before; the SMT handle owns none either, so it needs no guard.
+Windows has no `fork()`, and there every process is the owner.
