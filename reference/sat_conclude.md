@@ -18,7 +18,7 @@ sat_conclude(solver)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 ## Value
 
@@ -38,7 +38,7 @@ s <- sat_solver()
 sat_trace_proof(s, path)
 sat_add(s, list(1, -1))
 sat_solve(s)
-#> <zusat_solution> unsat  (1 variable, 0 active clauses, 0.000s)
+#> <zusmt_sat_solution> unsat  (1 variable, 0 active clauses, 0.000s)
 sat_conclude(s)
 sat_close_proof(s)
 ```

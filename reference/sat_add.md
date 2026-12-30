@@ -14,7 +14,7 @@ sat_add(solver, x)
 
 - solver:
 
-  A `zusat_solver` from
+  A `zusmt_sat_solver` from
   [`sat_solver()`](https://pedrobtz.github.io/zusmt/reference/sat_solver.md).
 
 - x:

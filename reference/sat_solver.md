@@ -24,7 +24,7 @@ sat_solver(formula = NULL)
 
 ## Value
 
-An object of class `zusat_solver`.
+An object of class `zusmt_sat_solver`.
 
 ## Details
 
@@ -42,7 +42,7 @@ to solve.
 ``` r
 s <- sat_solver(list(c(1, 2), c(-1, 2)))
 sat_solve(s)
-#> <zusat_solution> sat  (2 variables, 2 active clauses, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 2 active clauses, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE
@@ -50,5 +50,5 @@ sat_solve(s)
 # incremental: the second solve reuses the first one's work
 sat_add(s, -2)
 sat_solve(s)
-#> <zusat_solution> unsat  (2 variables, 2 active clauses, 0.000s)
+#> <zusmt_sat_solution> unsat  (2 variables, 2 active clauses, 0.000s)
 ```

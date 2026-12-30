@@ -15,7 +15,7 @@ sat_constrain(solver, literals)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 - literals:
 
@@ -58,14 +58,14 @@ s <- sat_solver(list(c(1, 2)))
 # require at least one of x1, x2 to be false, just this once
 sat_constrain(s, c(-1, -2))
 sat_solve(s)
-#> <zusat_solution> sat  (2 variables, 1 active clause, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 1 active clause, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2 FALSE
 
 # gone again
 sat_solve(s)
-#> <zusat_solution> sat  (2 variables, 1 active clause, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 1 active clause, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE

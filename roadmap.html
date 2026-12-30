@@ -443,8 +443,8 @@
 </tr><tr><td><a href="#stage-s3--names">S3 — Names</a></td>
 <td>quick</td>
 <td><a href="https://github.com/pedrobtz/zusmt/issues/44" class="external-link">#44</a></td>
-<td></td>
-<td></td>
+<td><a href="https://github.com/pedrobtz/zusmt/pull/53" class="external-link">#53</a></td>
+<td>2026-12-30</td>
 </tr><tr><td><a href="#stage-s4--assurance-and-issues">S4 — Assurance and issues</a></td>
 <td>quick</td>
 <td><a href="https://github.com/pedrobtz/zusmt/issues/45" class="external-link">#45</a></td>
@@ -492,6 +492,7 @@
 <p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/44" class="external-link">#44</a>. <strong>CI.</strong> <code>quick</code>.</p>
 <p><code>zusat_solver</code>, <code>zusat_solution</code> and <code>zusat_solutions</code> become <code>zusmt_sat_solver</code>, <code>zusmt_sat_solution</code> and <code>zusmt_sat_solutions</code>, with their methods, help topics, snapshots, the article and <code>_pkgdown.yml</code>. Messages that name <code>zusat</code> (“not a zusat solver handle”) are reworded. <code>NEWS.md</code> says the classes were renamed.</p>
 <p>Exit: no exported class or message names <code>zusat</code>; <code>inherits(sat_solver(), "zusmt_solver")</code> is <code>FALSE</code> and <code>smt_check(sat_solver())</code> fails, both tested.</p>
+<p>Done in <a href="https://github.com/pedrobtz/zusmt/pull/53" class="external-link">#53</a>. The external pointer’s tag became <code>zusmt_sat_solver</code> as well, though no user sees it <em>(my call, so one name means one thing)</em>. The native routines keep their <code>zusat_*</code> names: they are internal, and <code>test-abi.R</code> shows none is exported.</p>
 </div>
 <div class="section level3">
 <h3 id="stage-s4--assurance-and-issues">Stage S4 — Assurance and issues<a class="anchor" aria-label="anchor" href="#stage-s4--assurance-and-issues"></a></h3>

@@ -12,6 +12,14 @@
   of `zusat` 0.1.0, unchanged. `zusat` users install zusmt instead. The
   two APIs are separate: a SAT solver handle is refused by the `smt_*`
   functions and an SMT one by the `sat_*` functions.
+- The SAT classes are renamed for their new home: `zusat_solver`,
+  `zusat_solution` and `zusat_solutions` are now `zusmt_sat_solver`,
+  `zusmt_sat_solution` and `zusmt_sat_solutions`, with their methods and
+  help topics. Code that tested `inherits(x, "zusat_solution")` needs
+  the new name; the functions themselves are unchanged. A SAT solver is
+  not a `zusmt_solver`, so
+  [`smt_check()`](https://pedrobtz.github.io/zusmt/reference/smt_check.md)
+  and the other `smt_*` functions refuse it.
 - [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md)
   solves a formula or an incremental solver, returning a type-stable
   data frame of variable assignments.

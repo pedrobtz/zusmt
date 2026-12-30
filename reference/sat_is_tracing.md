@@ -12,7 +12,7 @@ sat_is_tracing(solver)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 ## Value
 

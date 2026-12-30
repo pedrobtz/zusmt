@@ -80,11 +80,11 @@ forces are the same ones every SAT encoding forces.</p>
 <div class="section level2">
 <h2 id="variables-are-just-integers">Variables are just integers<a class="anchor" aria-label="anchor" href="#variables-are-just-integers"></a>
 </h2>
-<p>zusat speaks DIMACS, which means a variable is a positive integer and
-a literal is that integer, optionally negated. There are no variable
-names, no types, no dimensions. If your problem is about vertices and
-colours, you have to decide for yourself which integer means “vertex 3
-has colour 2”.</p>
+<p>The <code>sat_*</code> functions speak DIMACS, which means a variable
+is a positive integer and a literal is that integer, optionally negated.
+There are no variable names, no types, no dimensions. If your problem is
+about vertices and colours, you have to decide for yourself which
+integer means “vertex 3 has colour 2”.</p>
 <p>That decision is most of the work, and the reliable way to make it is
 to allocate variables in blocks and write a function that indexes into
 them:</p>
@@ -158,7 +158,7 @@ endpoints can take colour <code>c</code>.</p>
 <span></span>
 <span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">colouring_solver</span><span class="op">(</span><span class="fl">3</span>, <span class="va">edges</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">s</span></span>
-<span><span class="co">#&gt; &lt;zusat_solver&gt; cadical-3.0.1</span></span>
+<span><span class="co">#&gt; &lt;zusmt_sat_solver&gt; cadical-3.0.1</span></span>
 <span><span class="co">#&gt;   variables:      30</span></span>
 <span><span class="co">#&gt;   active clauses: 85</span></span></code></pre></div>
 <p>The variable count in that print is exactly <code>10 * 3 = 30</code>,
@@ -266,7 +266,7 @@ says so:</p>
 <p><code>"unsat"</code> is a strong claim — not “I did not find one” but
 “none exists” — and by default you are taking the solver’s word for it.
 A proof turns that into something an independent tool can check,
-trusting neither zusat nor CaDiCaL:</p>
+trusting neither zusmt nor CaDiCaL:</p>
 <p>For the proof to be checkable, the file a checker reads must contain
 <em>every</em> clause the proof relies on. That rules out adding the
 exactly-one constraints through <code><a href="../reference/cardinality.html">sat_exactly()</a></code> here: its
@@ -320,7 +320,7 @@ vertex — so the same list can go to both:</p>
 <span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="co">#&gt; c 15 of 50 clauses in core</span></span>
 <span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="co">#&gt; s VERIFIED</span></span></code></pre></div>
 <p>That is the whole point of the section. The claim “no two-colouring
-exists” is now checkable by a program that has never heard of zusat or
+exists” is now checkable by a program that has never heard of zusmt or
 CaDiCaL.</p>
 <p>The trade is visible in the code above: <code><a href="../reference/cardinality.html">sat_exactly()</a></code> is
 more convenient and picks a better encoding as the numbers grow, but its

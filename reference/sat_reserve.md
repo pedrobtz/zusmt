@@ -19,7 +19,7 @@ sat_reserve(solver, n)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 - n:
 

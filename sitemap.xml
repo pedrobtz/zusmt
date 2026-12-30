@@ -45,9 +45,9 @@
 <url><loc>https://pedrobtz.github.io/zusmt/reference/smt_toolchain.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zusmt/reference/smt_unsat_core.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zusmt/reference/write_dimacs.html</loc></url>
-<url><loc>https://pedrobtz.github.io/zusmt/reference/zusat_solution.html</loc></url>
-<url><loc>https://pedrobtz.github.io/zusmt/reference/zusat_solutions.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zusmt/reference/zusmt-package.html</loc></url>
+<url><loc>https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solution.html</loc></url>
+<url><loc>https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solutions.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zusmt/roadmap.html</loc></url>
 </urlset>
 

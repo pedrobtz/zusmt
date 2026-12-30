@@ -55,7 +55,7 @@ this reports the subset the solver actually used to derive the conflict.</p>
 
 
 <dl><dt id="arg-solver">solver<a class="anchor" aria-label="anchor" href="#arg-solver"></a></dt>
-<dd><p>A <code>zusat_solver</code>.</p></dd>
+<dd><p>A <code>zusmt_sat_solver</code>.</p></dd>
 
 
 <dt id="arg-assumptions">assumptions<a class="anchor" aria-label="anchor" href="#arg-assumptions"></a></dt>
@@ -77,7 +77,7 @@ is no way to ask which of the original clauses are jointly contradictory.</p>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="sat_solver.html">sat_solver</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="sat_solve.html">sat_solve</a></span><span class="op">(</span><span class="va">s</span>, assumptions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="op">-</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zusat_solution&gt; unsat  (2 variables, 1 active clause, 0.000s)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zusmt_sat_solution&gt; unsat  (2 variables, 1 active clause, 0.000s)</span>
 <span class="r-in"><span><span class="fu">sat_failed</span><span class="op">(</span><span class="va">s</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="op">-</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE TRUE</span>
 </code></pre></div>

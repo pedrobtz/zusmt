@@ -653,7 +653,7 @@ repository’s callers, which is for the maintainer to decide.
 |----|----|----|----|----|
 | [S1 — Design](#stage-s1--design) | quick | [\#42](https://github.com/pedrobtz/zusmt/issues/42) | [\#49](https://github.com/pedrobtz/zusmt/pull/49) | 2026-12-30 |
 | [S2 — Move](#stage-s2--move) | full | [\#43](https://github.com/pedrobtz/zusmt/issues/43) | [\#50](https://github.com/pedrobtz/zusmt/pull/50) | 2026-12-30 |
-| [S3 — Names](#stage-s3--names) | quick | [\#44](https://github.com/pedrobtz/zusmt/issues/44) |  |  |
+| [S3 — Names](#stage-s3--names) | quick | [\#44](https://github.com/pedrobtz/zusmt/issues/44) | [\#53](https://github.com/pedrobtz/zusmt/pull/53) | 2026-12-30 |
 | [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [\#45](https://github.com/pedrobtz/zusmt/issues/45) |  |  |
 | [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [\#46](https://github.com/pedrobtz/zusmt/issues/46) |  |  |
 | [S6 — Vendored layout](#stage-s6--vendored-layout) | quick, then full | [\#47](https://github.com/pedrobtz/zusmt/issues/47) |  |  |
@@ -733,6 +733,12 @@ Messages that name `zusat` (“not a zusat solver handle”) are reworded.
 Exit: no exported class or message names `zusat`;
 `inherits(sat_solver(), "zusmt_solver")` is `FALSE` and
 `smt_check(sat_solver())` fails, both tested.
+
+Done in [\#53](https://github.com/pedrobtz/zusmt/pull/53). The external
+pointer’s tag became `zusmt_sat_solver` as well, though no user sees it
+*(my call, so one name means one thing)*. The native routines keep their
+`zusat_*` names: they are internal, and `test-abi.R` shows none is
+exported.
 
 ### Stage S4 — Assurance and issues
 

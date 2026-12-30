@@ -14,7 +14,7 @@ sat_option(solver, name, value)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 - name:
 

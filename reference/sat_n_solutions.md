@@ -18,7 +18,7 @@ sat_complete(x)
 - x:
 
   A
-  [zusat_solutions](https://pedrobtz.github.io/zusmt/reference/zusat_solutions.md)
+  [zusmt_sat_solutions](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solutions.md)
   object.
 
 ## Value

@@ -33,7 +33,7 @@ sat_exactly(
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 - literals:
 
@@ -119,7 +119,7 @@ The difference is not marginal: at 40 literals with `k = 3`, pairwise is
 s <- sat_solver()
 sat_at_most(s, 1:4, 1)
 sat_solve(s)
-#> <zusat_solution> sat  (4 variables, 6 active clauses, 0.000s)
+#> <zusmt_sat_solution> sat  (4 variables, 6 active clauses, 0.000s)
 #>  variable value
 #>         1 FALSE
 #>         2 FALSE

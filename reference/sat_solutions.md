@@ -27,7 +27,7 @@ sat_solutions(
   ...
 )
 
-# S3 method for class 'zusat_solver'
+# S3 method for class 'zusmt_sat_solver'
 sat_solutions(
   x,
   limit = 1000,
@@ -42,7 +42,7 @@ sat_solutions(
 
 - x:
 
-  A list of clauses, or a `zusat_solver`.
+  A list of clauses, or a `zusmt_sat_solver`.
 
 - limit:
 
@@ -77,7 +77,7 @@ sat_solutions(
 ## Value
 
 A
-[zusat_solutions](https://pedrobtz.github.io/zusmt/reference/zusat_solutions.md)
+[zusmt_sat_solutions](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solutions.md)
 object: a data frame with one row per variable per solution, with
 columns `solution`, `variable` and `value`. Use
 [`sat_complete()`](https://pedrobtz.github.io/zusmt/reference/sat_n_solutions.md)
@@ -99,7 +99,7 @@ between a handful of answers and an intractable number of them.
 
 ## Enumerating from a solver
 
-Blocking clauses are permanent, so enumerating from a `zusat_solver`
+Blocking clauses are permanent, so enumerating from a `zusmt_sat_solver`
 modifies it: afterwards it holds the original formula plus a clause
 ruling out every model found. That is occasionally what you want and
 usually not, so pass the formula instead when the solver is still

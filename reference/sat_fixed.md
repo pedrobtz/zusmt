@@ -16,7 +16,7 @@ sat_fixed(solver, literals)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 - literals:
 
@@ -44,7 +44,7 @@ It is what has been proved so far, not everything that is true.
 ``` r
 s <- sat_solver(list(1, c(-1, 2)))
 sat_solve(s)
-#> <zusat_solution> sat  (2 variables, 0 active clauses, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 0 active clauses, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE

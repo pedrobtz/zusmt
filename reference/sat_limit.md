@@ -14,7 +14,7 @@ sat_limit(solver, name, value)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 - name:
 
@@ -68,7 +68,7 @@ are checked rather than coerced, so `1.5` or `2^31` is an error.
 s <- sat_solver(list(c(1, 2), c(-1, 2)))
 sat_limit(s, "conflicts", 1000)
 sat_solve(s)
-#> <zusat_solution> sat  (2 variables, 2 active clauses, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 2 active clauses, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE

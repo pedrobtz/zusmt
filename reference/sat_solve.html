@@ -52,7 +52,7 @@ not need to know which was used.</p>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">sat_solve</span><span class="op">(</span><span class="va">x</span>, assumptions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># S3 method for class 'zusat_solver'</span></span>
+<span><span class="co"># S3 method for class 'zusmt_sat_solver'</span></span>
 <span><span class="fu">sat_solve</span><span class="op">(</span><span class="va">x</span>, assumptions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Default S3 method</span></span>
@@ -64,7 +64,7 @@ not need to know which was used.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A list of clauses, or a <code>zusat_solver</code>.</p></dd>
+<dd><p>A list of clauses, or a <code>zusmt_sat_solver</code>.</p></dd>
 
 
 <dt id="arg-assumptions">assumptions<a class="anchor" aria-label="anchor" href="#arg-assumptions"></a></dt>
@@ -79,7 +79,7 @@ unsatisfiable, <code><a href="sat_failed.html">sat_failed()</a></code> reports w
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A <a href="zusat_solution.html">zusat_solution</a>.</p>
+    <p>A <a href="zusmt_sat_solution.html">zusmt_sat_solution</a>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -96,7 +96,7 @@ enumerate more than one model.</p></div>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># a formula directly</span></span></span>
 <span class="r-in"><span><span class="fu">sat_solve</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zusat_solution&gt; sat  (2 variables, 2 active clauses, 0.000s)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zusmt_sat_solution&gt; sat  (2 variables, 2 active clauses, 0.000s)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  variable value</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         1  TRUE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         2  TRUE</span>
@@ -104,7 +104,7 @@ enumerate more than one model.</p></div>
 <span class="r-in"><span><span class="co"># or a solver, for incremental work</span></span></span>
 <span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="sat_solver.html">sat_solver</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">sat_solve</span><span class="op">(</span><span class="va">s</span>, assumptions <span class="op">=</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zusat_solution&gt; sat  (2 variables, 1 active clause, 0.000s)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zusmt_sat_solution&gt; sat  (2 variables, 1 active clause, 0.000s)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  variable value</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         1 FALSE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         2  TRUE</span>

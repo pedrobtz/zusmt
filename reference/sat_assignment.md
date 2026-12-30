@@ -14,7 +14,7 @@ sat_assignment(x)
 - x:
 
   A
-  [zusat_solution](https://pedrobtz.github.io/zusmt/reference/zusat_solution.md).
+  [zusmt_sat_solution](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solution.md).
 
 ## Value
 

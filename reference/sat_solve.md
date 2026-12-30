@@ -9,7 +9,7 @@ result does not need to know which was used.
 ``` r
 sat_solve(x, assumptions = integer(), ...)
 
-# S3 method for class 'zusat_solver'
+# S3 method for class 'zusmt_sat_solver'
 sat_solve(x, assumptions = integer(), ...)
 
 # Default S3 method
@@ -20,7 +20,7 @@ sat_solve(x, assumptions = integer(), ...)
 
 - x:
 
-  A list of clauses, or a `zusat_solver`.
+  A list of clauses, or a `zusmt_sat_solver`.
 
 - assumptions:
 
@@ -37,7 +37,7 @@ sat_solve(x, assumptions = integer(), ...)
 ## Value
 
 A
-[zusat_solution](https://pedrobtz.github.io/zusmt/reference/zusat_solution.md).
+[zusmt_sat_solution](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solution.md).
 
 ## Details
 
@@ -56,7 +56,7 @@ to enumerate more than one model.
 ``` r
 # a formula directly
 sat_solve(list(c(1, 2), c(-1, 2)))
-#> <zusat_solution> sat  (2 variables, 2 active clauses, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 2 active clauses, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE
@@ -64,7 +64,7 @@ sat_solve(list(c(1, 2), c(-1, 2)))
 # or a solver, for incremental work
 s <- sat_solver(list(c(1, 2)))
 sat_solve(s, assumptions = -1)
-#> <zusat_solution> sat  (2 variables, 1 active clause, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 1 active clause, 0.000s)
 #>  variable value
 #>         1 FALSE
 #>         2  TRUE

@@ -14,11 +14,11 @@ forces are the same ones every SAT encoding forces.
 
 ## Variables are just integers
 
-zusat speaks DIMACS, which means a variable is a positive integer and a
-literal is that integer, optionally negated. There are no variable
-names, no types, no dimensions. If your problem is about vertices and
-colours, you have to decide for yourself which integer means “vertex 3
-has colour 2”.
+The `sat_*` functions speak DIMACS, which means a variable is a positive
+integer and a literal is that integer, optionally negated. There are no
+variable names, no types, no dimensions. If your problem is about
+vertices and colours, you have to decide for yourself which integer
+means “vertex 3 has colour 2”.
 
 That decision is most of the work, and the reliable way to make it is to
 allocate variables in blocks and write a function that indexes into
@@ -105,7 +105,7 @@ colouring_solver <- function(n_colours, edges, n_vertices) {
 
 s <- colouring_solver(3, edges, 10)
 s
-#> <zusat_solver> cadical-3.0.1
+#> <zusmt_sat_solver> cadical-3.0.1
 #>   variables:      30
 #>   active clauses: 85
 ```
@@ -239,7 +239,7 @@ sat_status(sat_solve(s3))
 `"unsat"` is a strong claim — not “I did not find one” but “none exists”
 — and by default you are taking the solver’s word for it. A proof turns
 that into something an independent tool can check, trusting neither
-zusat nor CaDiCaL:
+zusmt nor CaDiCaL:
 
 For the proof to be checkable, the file a checker reads must contain
 *every* clause the proof relies on. That rules out adding the
@@ -307,7 +307,7 @@ drat-trim problem.cnf problem.drat
 ```
 
 That is the whole point of the section. The claim “no two-colouring
-exists” is now checkable by a program that has never heard of zusat or
+exists” is now checkable by a program that has never heard of zusmt or
 CaDiCaL.
 
 The trade is visible in the code above:

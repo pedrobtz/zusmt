@@ -15,7 +15,7 @@ sat_failed(solver, assumptions)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 - assumptions:
 
@@ -38,7 +38,7 @@ contradictory.
 ``` r
 s <- sat_solver(list(c(1, 2)))
 sat_solve(s, assumptions = c(-1, -2))
-#> <zusat_solution> unsat  (2 variables, 1 active clause, 0.000s)
+#> <zusmt_sat_solution> unsat  (2 variables, 1 active clause, 0.000s)
 sat_failed(s, c(-1, -2))
 #> [1] TRUE TRUE
 ```

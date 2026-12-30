@@ -72,7 +72,7 @@ this is much cheaper than solving from scratch each time.</p>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># S3 method for class 'zusat_solver'</span></span>
+<span><span class="co"># S3 method for class 'zusmt_sat_solver'</span></span>
 <span><span class="fu">sat_solutions</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  limit <span class="op">=</span> <span class="fl">1000</span>,</span>
@@ -88,7 +88,7 @@ this is much cheaper than solving from scratch each time.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A list of clauses, or a <code>zusat_solver</code>.</p></dd>
+<dd><p>A list of clauses, or a <code>zusmt_sat_solver</code>.</p></dd>
 
 
 <dt id="arg-limit">limit<a class="anchor" aria-label="anchor" href="#arg-limit"></a></dt>
@@ -121,7 +121,7 @@ one is pending is an error.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A <a href="zusat_solutions.html">zusat_solutions</a> object: a data frame with one row per variable
+    <p>A <a href="zusmt_sat_solutions.html">zusmt_sat_solutions</a> object: a data frame with one row per variable
 per solution, with columns <code>solution</code>, <code>variable</code> and <code>value</code>. Use
 <code><a href="sat_n_solutions.html">sat_complete()</a></code> to tell an exhausted enumeration from one that stopped
 at <code>limit</code> or whose search gave up.</p>
@@ -145,7 +145,7 @@ between a handful of answers and an intractable number of them.</p>
 
 
 
-<p>Blocking clauses are permanent, so enumerating from a <code>zusat_solver</code>
+<p>Blocking clauses are permanent, so enumerating from a <code>zusmt_sat_solver</code>
 modifies it: afterwards it holds the original formula plus a clause ruling
 out every model found. That is occasionally what you want and usually not,
 so pass the formula instead when the solver is still needed.</p>

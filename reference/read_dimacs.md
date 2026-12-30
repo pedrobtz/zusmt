@@ -56,7 +56,7 @@ read_dimacs(f)
 #> [1] -1  3
 #> 
 sat_solve(read_dimacs(f))
-#> <zusat_solution> sat  (3 variables, 2 active clauses, 0.000s)
+#> <zusmt_sat_solution> sat  (3 variables, 2 active clauses, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE

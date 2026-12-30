@@ -58,9 +58,9 @@ The outcome of a solve, and the model behind it.
 - [`sat_n_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_n_solutions.md)
   [`sat_complete()`](https://pedrobtz.github.io/zusmt/reference/sat_n_solutions.md)
   : Number of solutions found, and whether that is all of them
-- [`zusat_solution`](https://pedrobtz.github.io/zusmt/reference/zusat_solution.md)
+- [`zusmt_sat_solution`](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solution.md)
   : The result of a solve
-- [`zusat_solutions`](https://pedrobtz.github.io/zusmt/reference/zusat_solutions.md)
+- [`zusmt_sat_solutions`](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solutions.md)
   : The result of an enumeration
 
 ## Cardinality constraints

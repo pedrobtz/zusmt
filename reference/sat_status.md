@@ -15,9 +15,9 @@ sat_is_sat(x)
 - x:
 
   A
-  [zusat_solution](https://pedrobtz.github.io/zusmt/reference/zusat_solution.md)
+  [zusmt_sat_solution](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solution.md)
   or
-  [zusat_solutions](https://pedrobtz.github.io/zusmt/reference/zusat_solutions.md)
+  [zusmt_sat_solutions](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solutions.md)
   object.
 
 ## Value

@@ -21,7 +21,7 @@ sat_n_clauses(solver)
 
 - solver:
 
-  A `zusat_solver`.
+  A `zusmt_sat_solver`.
 
 ## Value
 

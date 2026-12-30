@@ -3,7 +3,7 @@
 When a solver reports `"unsat"` you are taking its word for it. A proof
 makes the claim checkable: CaDiCaL writes every step of the derivation
 to a file, and an independent checker can verify that the empty clause
-really does follow from your formula. Nothing about zusat, CaDiCaL or
+really does follow from your formula. Nothing about zusmt, CaDiCaL or
 this binding has to be trusted for that check to be meaningful.
 
 ## Usage
@@ -16,7 +16,7 @@ sat_trace_proof(solver, path, format = c("drat", "lrat"), binary = FALSE)
 
 - solver:
 
-  A `zusat_solver` with no clauses added yet.
+  A `zusmt_sat_solver` with no clauses added yet.
 
 - path:
 
@@ -136,7 +136,7 @@ s <- sat_solver()
 sat_trace_proof(s, path)
 sat_add(s, list(1, -1)) # contradictory
 sat_solve(s)
-#> <zusat_solution> unsat  (1 variable, 0 active clauses, 0.000s)
+#> <zusmt_sat_solution> unsat  (1 variable, 0 active clauses, 0.000s)
 sat_close_proof(s)
 
 # the proof ends with the empty clause, written as a bare "0"
