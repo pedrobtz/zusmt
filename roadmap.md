@@ -420,6 +420,187 @@ Why it waits:
 Nothing in the current design forecloses it: `RInterpret` already exposes `theLogic()`, which is
 the entry point (b) would build on.
 
+## v0.2.0 — SAT joins (from `zusat`)
+
+**Issue.** [v0.2.0 (#41)](https://github.com/pedrobtz/zusmt/issues/41). The design is
+[merge-zusat-zusmt.md](https://github.com/pedrobtz/packages/blob/main/rfcs/plans/merge-zusat-zusmt.md)
+in `pedrobtz/packages` (#308, answers in #310), with its
+[plan](https://github.com/pedrobtz/packages/blob/main/rfcs/plans/merge-zusat-zusmt-plan.md). This
+section orders that design into stages and does not restate it; where the two disagree, the design
+wins.
+
+**What joins.** `zusat` 0.1.0, the Boolean satisfiability package over CaDiCaL `rel-3.0.1`, released
+on r-universe from `72d4e31` (tagged `v0.1.0` in `pedrobtz/zusat`). Its 31 exports (`sat_*`,
+`read_dimacs()`, `write_dimacs()`), its tests and CaDiCaL's regression corpus come with their
+history. CaDiCaL is built into the same shared object as OpenSMT. `zusmt` 0.1.0 is tagged `v0.1.0`
+at `7382de4`, and #18 closed as released on r-universe. The portfolio wants it because CRAN takes
+two new packages per maintainer in 30 days, and satisfiability modulo theories includes Boolean
+satisfiability, so `zusmt` is the wider name.
+
+**Decisions.** Settled by the maintainer on 2026-12-30, from the design's open questions:
+
+1. `sat_*` stays a set of functions of its own, not a mode of `smt_solver()`. The two APIs share no
+   input format, result type or extra, and no export is renamed.
+2. GMP, pthreads and C++20 are accepted for `zusat`'s users. Binary users notice nothing; source
+   installs need what `zusmt`'s already do.
+3. Both vendored trees move to `src/vendor/` with one `src/vendor/PROVENANCE`, in Stage S6, after
+   the move. The substitution scripts are kept (moved to `tools/patches/`) rather than rewritten as
+   `.patch` files, and the exception is recorded in `CLAUDE.md`. Until then CaDiCaL stays in
+   `src/cadical/` beside `src/opensmt/`.
+4. `ubsan (gcc)` may leave pull requests (schedule, dispatch and release dispatch only) if it is
+   still over 10 minutes after parallel builds and r-actions v1.59.0. `ubsan (clang)` stays on every
+   pull request. Stage S2 measures it and records the outcome in `CLAUDE.md`.
+
+The design's own calls stand unless a stage records otherwise: target 0.2.0 from `0.1.0.9000`; S3
+classes `zusmt_sat_solver`, `zusmt_sat_solution` and `zusmt_sat_solutions`, none inheriting from
+`zusmt_solver`; `zusat`'s bare `stop()` errors stay unclassed until after 0.2.0 (`zusat#25` R9);
+moved R and test files take a `sat-` prefix; the `.Call` names, the C prefix and the `ZUSAT_*`
+macros stay.
+
+**The symbol clash, settled.** Both trees built into one shared object link with no clash. Every
+vendored name is namespaced already (`CaDiCaL::`, `opensmt::`, OpenSMT's MiniSat core included), and
+the C symbols carry prefixes (`ccadical_`, `kitten_`, `osmt_yy`). The definitions the two trees
+share are libc++ or libstdc++ template instantiations, which the linker may merge. No translation
+unit includes headers of both solvers, and of `zusat`'s eight `-D` flags only `NDEBUG` appears in
+OpenSMT. Two build changes are needed, and neither touches OpenSMT: `-Icadical` goes
+(`zusat_options.cpp` includes `cadical/internal.hpp`), and a patch rule adds `#include <tuple>` to
+`vivify.cpp`, which libstdc++ 12 stops providing transitively at C++20. Hidden visibility
+(`$(C_VISIBILITY)`, `$(CXX_VISIBILITY)`) leaves `R_init_zusmt` as the only exported symbol of the
+package's or the solvers', and `test-abi.R` holds it there.
+
+**CI budget.** Every pull-request job of the merged package must finish in under 10 minutes,
+`full-ci` included. The figures below are minutes. "Today" was measured before the merge, and the
+estimates are measured again in Stage S2, which records what it found here.
+
+<!-- markdownlint-disable MD013 -->
+| Pull-request job | `zusmt` today | `zusat` today | Merged, as is (estimate) | Merged, `-j4` and r-actions v1.59 (estimate) | Merged, measured (S2) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `R-CMD-check / ubuntu-latest (release)` | 8.7 | 3.7 | 11.5 | 6 | |
+| `R-CMD-check / clang23` | 9.8 | 4.6 | 12 | 7 to 8 | |
+| `sanitizers / ubsan (gcc)` | 19.8 | — | 26 | 11 to 12 | |
+| `sanitizers / ubsan (clang)` | 11.8 | — | 15.5 | 7 | |
+| `lto / lto` | 6.7 | — | 9.5 | 9.5 (no `env` input) | |
+| `rchk / rchk` | 5.5 | 4.2 | 8.5 | 8.5 (no `env` input) | |
+| `gctorture / gctorture` (quick) | 2.8 | 9.3 (step 100) | 5 | 5 | |
+| `coverage / native` | 3.9 | — | 5.5 | 5.5 | |
+| `R-CMD-check / windows-latest` (`full-ci`) | 10.5 | 4.3 | 13.5 | 7 | |
+<!-- markdownlint-enable MD013 -->
+
+The levers, in order: `MAKEFLAGS=-j4` through the `env` input of `r-cmd-check.yml`,
+`sanitizers.yml`, `gctorture.yml` and (since v1.59.0) `coverage.yml`; r-actions v1.59.0's single
+UBSan build and pull-request budgets; and only then decision 4. `lto.yml` and `rchk.yml` have no
+`env` input yet (r-actions#179).
+
+**Stages.**
+
+<!-- markdownlint-disable MD013 -->
+| Stage | CI | Issue | Pull request | Done |
+| --- | --- | --- | --- | --- |
+| [S1 — Design](#stage-s1--design) | quick | [#42](https://github.com/pedrobtz/zusmt/issues/42) | [#49](https://github.com/pedrobtz/zusmt/pull/49) | 2026-12-30 |
+| [S2 — Move](#stage-s2--move) | full | [#43](https://github.com/pedrobtz/zusmt/issues/43) | | |
+| [S3 — Names](#stage-s3--names) | quick | [#44](https://github.com/pedrobtz/zusmt/issues/44) | | |
+| [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [#45](https://github.com/pedrobtz/zusmt/issues/45) | | |
+| [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [#46](https://github.com/pedrobtz/zusmt/issues/46) | | |
+| [S6 — Vendored layout](#stage-s6--vendored-layout) | quick, then full | [#47](https://github.com/pedrobtz/zusmt/issues/47) | | |
+| [S7 — Review](#stage-s7--review) | full | [#48](https://github.com/pedrobtz/zusmt/issues/48) | | |
+<!-- markdownlint-enable MD013 -->
+
+### Stage S1 — Design
+
+**Issue.** [#42](https://github.com/pedrobtz/zusmt/issues/42). **CI.** `quick`.
+
+This section, and the SAT half of [CLAUDE.md](CLAUDE.md): the `-D` flags and why each exists,
+`ZUSAT_MAX_VAR`, the handle tag, the proof writer, the CaDiCaL vendoring commands, and the rule for
+`ubsan (gcc)`.
+
+Exit: the stage issues exist under #41, labelled `stage`, and this table links each one.
+
+### Stage S2 — Move
+
+**Issue.** [#43](https://github.com/pedrobtz/zusmt/issues/43). **CI.** `full`: a second vendored
+tree, a joined `Makevars.in`, and what the shared object exports.
+
+`zusat`'s history rewritten with `git filter-repo` to the design's paths (step 2 of "How the merge
+goes"), its bare `#N` turned into `zusat#N`, and merged with `--allow-unrelated-histories`. The
+version goes to `0.1.0.9000`. The joined files are `init.cc`, `Makevars.in` (with a `-lpsapi`
+placeholder only `configure.win` fills), `DESCRIPTION`, `NEWS.md`, `inst/COPYRIGHTS`,
+`LICENSE.note`, `.Rbuildignore`, `_pkgdown.yml`, `inst/WORDLIST` and the workflows. CaDiCaL's
+vendoring files move to `tools/vendor/cadical/`. No change in behaviour: the tests change only
+`zusat` to `zusmt` in `library()`, `zusat::`, `package =` and `asNamespace()`.
+
+New tests: a handle of each kind refused by the other's functions, and `test-abi.R`, which asserts
+that the shared object exports only `R_init_zusmt`.
+
+Exit:
+
+- Expectations and skips per test file equal the sum of the two packages before (CRAN mode on macOS:
+  676 and 384 expectations, 3 and 3 skips), plus the new tests.
+- `nm` on the shared object shows `R_init_zusmt` and no `CaDiCaL::`, `opensmt::`, `ccadical_`,
+  `kitten_` or `osmt_yy` symbol, and `test-abi.R` checks the same on every leg.
+- `devtools::check()` gives 0 errors and 0 warnings, and no note but the installed size.
+- The full profile is green, and every job is under 10 minutes or the decision 4 exception is
+  recorded in `CLAUDE.md`. The measured column above is filled in.
+- `tools/vendor/cadical/verify` passes, and a second run of `tools/vendor-cadical.sh` leaves `git
+  status` clean.
+
+### Stage S3 — Names
+
+**Issue.** [#44](https://github.com/pedrobtz/zusmt/issues/44). **CI.** `quick`.
+
+`zusat_solver`, `zusat_solution` and `zusat_solutions` become `zusmt_sat_solver`,
+`zusmt_sat_solution` and `zusmt_sat_solutions`, with their methods, help topics, snapshots, the
+article and `_pkgdown.yml`. Messages that name `zusat` ("not a zusat solver handle") are reworded.
+`NEWS.md` says the classes were renamed.
+
+Exit: no exported class or message names `zusat`; `inherits(sat_solver(), "zusmt_solver")` is
+`FALSE` and `smt_check(sat_solver())` fails, both tested.
+
+### Stage S4 — Assurance and issues
+
+**Issue.** [#45](https://github.com/pedrobtz/zusmt/issues/45). **CI.** `quick`.
+
+`pkg-assurance` on the merged package: `.agents/assurance.md` with kinds `compiled`,
+`untrusted-input`, `spec`, `lifecycle` and `emits`, its tables for both halves, and `assurance.yml`.
+Each gap is filed as an issue, under #41 only if it blocks the release. `zusat#24` and `zusat#25`
+are transferred and labelled `from:zusat`. `zusat#25`'s own items are copied into #31, R3 is ticked
+there, and `zusat#25` is closed as its duplicate. `zusat#10` closes as done by S1, and `zusat#12`
+closes as released and merged into #41.
+
+Exit: `assurance.yml` green; every open `zusat` issue transferred or closed.
+
+### Stage S5 — Retire `zusat`
+
+**Issue.** [#46](https://github.com/pedrobtz/zusmt/issues/46). **CI.** none (no pull request here).
+
+`zusat`'s readme points here, through a pull request to its `main`. Its r-universe entry is removed
+once this package's build with `sat_*` is green there, and the repository is archived, not deleted.
+Its First releases card closes, pointing at #41.
+
+Exit: `pedrobtz/zusat` archived; r-universe builds no `zusat`.
+
+### Stage S6 — Vendored layout
+
+**Issue.** [#47](https://github.com/pedrobtz/zusmt/issues/47). **CI.** `quick` for the layout, then
+`full` for the CaDiCaL bump.
+
+Both trees go under `src/vendor/`, with `src/vendor/PROVENANCE` and the substitution scripts in
+`tools/patches/`, as decision 3 says, along with the `objects.sh` and `objects.mk` paths,
+`vendor.yml`'s `vendor-dir`s and `cleanup`. Then CaDiCaL `rel-3.1.1` (`zusat#24`, transferred) is
+re-vendored, and the `<tuple>` rule goes if upstream's include makes it match nothing.
+
+Exit: both `verify` scripts pass; the bump's full run is green.
+
+### Stage S7 — Review
+
+**Issue.** [#48](https://github.com/pedrobtz/zusmt/issues/48). **CI.** `full`.
+
+`pkg-critical-review` on the diff since `v0.1.0`, with its blocking and required findings fixed.
+Then `Version: 0.2.0` and the `NEWS.md` heading, a pull request with `full-ci`, and a dispatched
+full run on the release commit, with `ubsan (gcc)` if decision 4 took it off pull requests.
+r-universe serves 0.2.0.
+
+Exit: as the issue's two boxes say.
+
 ## Standing concerns
 
 - **Version bumps**: `vendor.sh` + patch series is the whole maintenance story. If a patch stops

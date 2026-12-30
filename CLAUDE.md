@@ -147,6 +147,110 @@ Re-running on a clean checkout must leave `git status` clean — that is the rep
 the guard depends on. A PR that changes a file under `src/opensmt/` without changing
 `tools/vendor/manifest.tsv` and `tools/vendor/checksums.sha256` fails the `vendor` workflow.
 
+## The SAT half (from `zusat`)
+
+`zusat` 0.1.0 joins this package in 0.2.0 ([roadmap.md](roadmap.md), "v0.2.0 — SAT joins"). The
+`sat_*` functions, `read_dimacs()` and `write_dimacs()` are a second API over a second bundled
+solver, CaDiCaL, in the same shared object as OpenSMT. They are deliberately **not** a mode of
+`smt_solver()`: the two take different inputs (DIMACS integer literals against SMT-LIB text), return
+different results, and have different extras (enumeration, cardinality and DRAT or LRAT proofs
+against interpolants and theories). Do not merge them behind one handle. Until Stage S2 merges, the
+files named below are in `pedrobtz/zusat`.
+
+Layout: `R/sat-*.R`, `tests/testthat/test-sat-*.R` and `helper-sat-*.R`, `src/zusat.c`,
+`src/zusat.h`, `src/zusat_options.cpp`, and the vendored tree in `src/cadical/` (Stage S6 moves it
+to `src/vendor/cadical/`). The `.Call` names (`zusat_*`), the C prefix and the `ZUSAT_*` macros are
+internal and keep `zusat`'s names. None clashes with this package's `C_*` routines, and both sets
+are registered in `src/init.cc`.
+
+**The SAT and SMT handles must not be interchangeable.** Each half checks its own external pointer's
+tag before dereferencing it. `handle_from()` in `src/zusat.c` refuses any pointer whose tag is not
+the symbol `zusat_solver`, and the SMT side refuses a pointer that is not its own. Without the tag
+check, any external pointer, such as a registered routine's address or the other half's handle, was
+read as a `zusat_handle` and crashed R. At the R level, `check_solver()` tests `inherits(x,
+"zusmt_solver")`, so the SAT classes (`zusmt_sat_solver` after Stage S3) must never inherit from it.
+A test passes a handle of each kind to the other's functions.
+
+**`ZUSAT_MAX_VAR` (10,000,000, in `src/zusat.h`).** CaDiCaL allocates per-variable arrays densely up
+to the largest index it has seen, and rejects only `INT_MIN` itself. So a stray large literal, such
+as a row id, a hash or `INT_MAX`, has it ask for billions of slots, and the OS kills the process
+with no R error. Every literal and every `sat_reserve()` is checked against the cap. R reads the
+value through `zusat_max_var_get()` and never restates it.
+
+**The handle owns more than the solver.** It holds the proof `FILE*`, because CaDiCaL wraps it with
+`close_file = 0` and never closes it. The finalizer flushes CaDiCaL's side first, and only if
+tracing started, then `fclose()`s it, so an abandoned proof is closed rather than truncated or
+leaked. The proof file is opened `"wb"`: the binary DRAT encoding writes raw bytes, and a
+variable-byte literal can be `0x0A`. A proof can only be started on a fresh solver (CaDiCaL's
+`CONFIGURING` state), because one begun later records only part of the derivation. The interrupt
+flag lives in the handle too, since its address is CaDiCaL's terminator state, and a stack slot
+would dangle after a longjmp. The handle also caches enough state (`configuring`, `last_status`,
+`concludable`, `constraint_pending`) to refuse an illegal call before CaDiCaL's `REQUIRE` fires.
+Every call that moves CaDiCaL out of a decided state must call `invalidate()`.
+
+**`zusat_options.cpp` exists for two reasons.** CaDiCaL's C API cannot say whether an option name is
+known or what its bounds are: it treats an unknown name as a silent no-op returning 0, and clamps an
+out-of-range value without saying so. Only C++ can read the option table. The file is also the
+package's own C++ translation unit beside `zusat.c`. It includes `"cadical/internal.hpp"`, and there
+is no `-Icadical`, so CaDiCaL's headers (`config.hpp`, `options.hpp`, `version.hpp`, `random.h`, …)
+stay out of OpenSMT's include path.
+
+**CaDiCaL's `-D` flags** (`PKG_CPPFLAGS` in `src/Makevars.in`). Each replaces something CaDiCaL's
+own `./configure` would detect or generate. Only `NDEBUG` appears in OpenSMT, and R defines it
+anyway.
+
+| Flag | Why |
+| --- | --- |
+| `NBUILD` | Skip `build.hpp`, which upstream generates with a script that needs git; `version.cpp` then uses a compiled-in version. |
+| `NDEBUG` | No assertions, as `./configure` without `--check`. |
+| `QUIET` | Compile out the verbose logging machinery. |
+| `NTRACING` | Compile out proof-tracing support the package does not expose. |
+| `NCLOSEFROM` | Use the portable fd-closing loop in `file.cpp`; `closefrom(3)` is not declared on macOS. |
+| `NUNLOCKED` | No `getc_unlocked`/`putc_unlocked`. |
+| `NFLEXIBLE` | A fixed `literals[2]` in `Clause` instead of the flexible array member ISO C++ forbids, which is a `-Wpedantic` WARNING on the full profile's legs. |
+| `ZUSAT_NO_PIPES` | Compile out `file.cpp`'s compressed-file paths, which fork, exec gzip or xz, and `_exit()`. The package never opens a file through CaDiCaL. |
+
+Windows also needs `-lpsapi` (CaDiCaL's `resources.cpp` calls `GetProcessMemoryInfo`), and Unix must
+not get it. `configure` and `configure.win` write one `Makevars.in`, so the library reaches the
+Windows build through a placeholder that only `configure.win` fills.
+
+**C++20 and `<tuple>`.** `zusat` pinned `CXX17` because at C++20 libstdc++ 12 stops providing
+`std::tuple` to `vivify.cpp` transitively, which broke the `ubuntu-clang` container. One package has
+one `CXX_STD`, and OpenSMT needs C++20, so a rule in `tools/vendor/cadical/patch-for-r.sh` adds
+`#include <tuple>`. Upstream `rel-3.1.1` adds it itself, and the rule goes in that bump. Only the
+`ubuntu-clang` container shows the error, and it runs only in the full profile. `R-CMD-check.yaml`'s
+`container-makevars` sets `CXX20FLAGS += -U__DEPRECATED` for that container's libstdc++ 12, which
+flags its own `get_temporary_buffer` inside CaDiCaL's `std::stable_sort`. It must be the
+per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD`.
+
+**Vendoring CaDiCaL.** `src/cadical/` is generated. Never edit it by hand.
+
+```sh
+# bump: pass the new ref, then
+./tools/vendor-cadical.sh rel-3.0.1
+./tools/vendor/cadical/verify
+```
+
+`tools/vendor-cadical.sh` copies upstream's `src/` without `cadical.cpp`, `mobical.cpp` (each has a
+`main()`) and `ipasir.cpp`. It takes CaDiCaL's regression instances of at most 8 KB into
+`inst/extdata/cadical/`, with their expected outcomes from upstream's `run.sh`, not from whether a
+`.sol` file exists. Then it runs `tools/vendor/cadical/patch-for-r.sh`, writes
+`src/cadical/objects.mk` (an explicit list, since R CMD check flags `$(wildcard)`), and records
+`VENDORED`, `manifest.tsv` and `checksums.sha256` under `tools/vendor/cadical/`. The patch script is
+a set of substitutions, as OpenSMT's `tools/patches.sh` is. It reroutes CaDiCaL's stdio writes to
+`Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, and compiles out
+the pipe paths. Its closing guard asserts the end state, so a rule that stops matching fails the
+re-vendor. It is not "vendored unmodified", and `inst/COPYRIGHTS` says so. A second run on a clean
+checkout must leave `git status` clean.
+
+**Two things that bite users.** `"unknown"` is not a weaker `"unsat"`: the solver stopped inside a
+`sat_limit()` without deciding. And enumeration stops at `limit`, so a truncated result looks
+exactly like an exhaustive one. `sat_complete()` tells them apart.
+
+**Errors.** The SAT half raises bare `stop()` and `Rf_error()`, not `zusmt_error` subclasses.
+Classing them (`zusmt_sat_error` under `zusmt_error`) changes what callers catch, so it waits until
+after 0.2.0 (`zusat#25` R9, carried into #31).
+
 ## Commands
 
 ```r
@@ -198,6 +302,15 @@ run four runner legs plus three CRAN-like r-devel containers (`clang23`, `ubuntu
 `.github/workflows/native-checks.yml` runs UBSan, LTO, rchk and gctorture's wide quick step
 (under a 10-minute budget) on a pull request; valgrind, the ASan containers and gctorture at
 step 100 run weekly and on dispatch, with one `gctorture` issue while the schedule is red.
+
+**Every pull-request job must finish in under 10 minutes,** `full-ci` included; r-actions v1.59.0
+stops one at 15. Compiling both solvers is most of every job, so the callers that take an `env`
+input pass `MAKEFLAGS=-j4` (the runners have four cores; CRAN builds with its own settings). One
+exception is allowed, decided by the maintainer on 2026-12-30: if `ubsan (gcc)` is still over 10
+minutes after the parallel build and r-actions v1.59.0, it leaves pull requests and runs on the
+schedule, on dispatch and on the release dispatch only, while `ubsan (clang)` stays on every pull
+request. A release then needs a green dispatched run with the gcc leg, as for gctorture at step 100.
+Stage S2 measures it and records here whether the exception applies.
 `coverage.yml` holds a write token, so it pins r-actions by commit SHA.
 
 The workflow sets `_R_CHECK_BASHISMS_=false` because that check WARNs when `checkbashisms` is simply
