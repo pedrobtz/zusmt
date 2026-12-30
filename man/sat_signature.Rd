@@ -7,7 +7,7 @@
 sat_signature()
 }
 \value{
-A single string, for example \code{"cadical-3.0.1"}.
+A single string, for example \code{"cadical-3.1.1"}.
 }
 \description{
 Version of the bundled CaDiCaL

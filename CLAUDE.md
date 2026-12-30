@@ -231,8 +231,8 @@ Windows build through a placeholder that only `configure.win` fills.
 
 **C++20 and `<tuple>`.** `zusat` pinned `CXX17` because at C++20 libstdc++ 12 stops providing
 `std::tuple` to `vivify.cpp` transitively, which broke the `ubuntu-clang` container. One package has
-one `CXX_STD`, and OpenSMT needs C++20, so a rule in `tools/patches/cadical.sh` adds
-`#include <tuple>`. Upstream `rel-3.1.1` adds it itself, and the rule goes in that bump. Only the
+one `CXX_STD`, and OpenSMT needs C++20, so a rule added `#include <tuple>` until upstream
+`rel-3.1.1` added it itself; the rule went with that bump (S6). Only the
 `ubuntu-clang` container shows the error, and it runs only in the full profile. `R-CMD-check.yaml`'s
 `container-makevars` sets `CXX20FLAGS += -U__DEPRECATED` for that container's libstdc++ 12, which
 flags its own `get_temporary_buffer` inside CaDiCaL's `std::stable_sort`. It must be the
@@ -242,7 +242,7 @@ per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD
 
 ```sh
 # bump: pass the new ref, then
-./tools/vendor-cadical.sh rel-3.0.1
+./tools/vendor-cadical.sh rel-3.1.1
 ./tools/vendor/cadical/verify
 ```
 
@@ -254,9 +254,12 @@ per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD
 `VENDORED`, `manifest.tsv` and `checksums.sha256` under `tools/vendor/cadical/`. The patch script is
 a set of substitutions, as OpenSMT's `tools/patches/opensmt.sh` is. It reroutes CaDiCaL's stdio writes to
 `Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, compiles out the
-pipe paths, and adds two fixes upstream made in `rel-3.1.1`: `#include <tuple>` in `vivify.cpp`, and
-the two `Flags` bits its constructor leaves unset, which valgrind reports on every clause
-(zusat#30). Each of those two rules refuses to run once upstream has its fix. Its closing guard
+pipe paths, adds the `<time.h>` that `resources.cpp` needs for `CLOCK_MONOTONIC` under libc++
+(the `clang23` leg), fixes `walk.hpp`'s 8-byte `ClauseOrBinary` for 64-bit Windows (an LLP64 test
+and MinGW's MSVC bit-field layout broke its `static_assert`), and ends `citten.c` with the newline `rel-3.1.1` lacks (clang's `-pedantic`
+reports it). Each of those rules refuses to run once upstream has the newline, as the two that `rel-3.1.1` retired
+did (`#include <tuple>` in `vivify.cpp`, and the `Flags` bits valgrind reported, zusat#30). Its
+closing guard
 asserts the end state, so a rule that stops matching fails the re-vendor. It is not "vendored
 unmodified", and `inst/COPYRIGHTS` says so. A second run on a clean checkout must leave `git status`
 clean.

@@ -17,6 +17,8 @@ Authors@R: c(
     person("Florian", "Pollitt", role = "cph",
            comment = "Author of the bundled CaDiCaL solver"),
     person("Tobias", "Faller", role = "cph",
+           comment = "Author of the bundled CaDiCaL solver"),
+    person("Emil", "Landbeck", role = "cph",
            comment = "Author of the bundled CaDiCaL solver")
   )
 Description: Solve satisfiability modulo theories (SMT) problems using the

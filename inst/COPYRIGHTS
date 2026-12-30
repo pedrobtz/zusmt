@@ -22,7 +22,7 @@ depends on. tools/vendor/manifest.tsv and checksums.sha256 record the
 provenance and let the tree be verified against it.
 
 src/vendor/cadical/ contains the CaDiCaL SAT solver, vendored from
-https://github.com/arminbiere/cadical (version 3.0.1). CaDiCaL is
+https://github.com/arminbiere/cadical (version 3.1.1). CaDiCaL is
 distributed under the MIT licence, reproduced in inst/CADICAL_LICENSE and
 LICENSE.note.
 
@@ -34,13 +34,16 @@ Copyright (c) 2021-2026 Armin Biere, University of Freiburg, Germany
 Copyright (c) 2021-2026 Mathias Fleury, University of Freiburg, Germany
 Copyright (c) 2023-2026 Florian Pollitt, University of Freiburg, Germany
 Copyright (c) 2024-2026 Tobias Faller, University of Freiburg, Germany
+Copyright (c) 2026-2026 Emil Landbeck, University of Freiburg, Germany
 
-Vendored from https://github.com/arminbiere/cadical.git at tag rel-3.0.1,
-commit c60730422e758ef1cebe7aeddf2dda31c996bf04.
+Vendored from https://github.com/arminbiere/cadical.git at tag rel-3.1.1,
+commit 601d873c26b9061c6f35a5a39d59a18ed175010e.
 
 The sources are modified during vendoring to suit R: output and fatal paths
 are rerouted to R's C API, the fork/exec compressed-file code is compiled
-out, and vivify.cpp gains the #include <tuple> it relies on.
+out, resources.cpp gains the #include <time.h> it relies on, walk.hpp's
+packed ClauseOrBinary is made to fit on 64-bit Windows, and citten.c
+gains the final newline it lacks.
 tools/patches/cadical.sh in the package's source repository
 performs those rewrites and records what each one does;
 tools/vendor/cadical/VENDORED, manifest.tsv and checksums.sha256 there

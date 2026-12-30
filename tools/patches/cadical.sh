@@ -127,43 +127,64 @@ perl -pi -e '
   s/^  int fd = fileno \(f\);$/  int fd = fileno (f);/;
 ' "$DEST/terminal.cpp"
 
-# --------------------------------------- flags.hpp: initialise every flag
-# Flags () leaves two one-bit fields unset, blockable and
-# factored_but_on_reconstruction_stack. Neither is read before it is written,
-# but factored_but_on_reconstruction_stack shares a byte with status, which
-# the compiler tests by masking that byte, so valgrind reports "Conditional
-# jump or move depends on uninitialised value(s)" in External::internalize on
-# every clause, assumption and constraint (the zusat-into-zusmt pre-flight,
-# 30 December 2026). Upstream rel-3.1.1 initialises the field, renamed
-# factored, and drops blockable; this rule refuses to run once the field is
-# gone, so the bump that brings the fix also drops the rule.
-grep -q 'factored_but_on_reconstruction_stack' "$DEST/flags.hpp" || {
-  echo "patch-for-r: flags.hpp has no factored_but_on_reconstruction_stack; drop this rule" >&2
+# ------------------------------------------- citten.c: final newline
+# rel-3.1.1's citten.c ends without a newline, which clang's -pedantic
+# reports as -Wnewline-eof in the install log of every leg that adds
+# -pedantic (clang23, and CRAN's clang flavours). This rule refuses to run
+# once upstream ends the file with one, so a later bump drops it.
+if [ "$(tail -c 1 "$DEST/citten.c" | od -An -c | tr -d ' ')" = '\n' ]; then
+  echo "patch-for-r: citten.c already ends with a newline; drop this rule" >&2
   exit 1
-}
-perl -0777 -pi -e '
-  s/(    seen = keep = poison = removable = shrinkable = added = sweep =\n)        backbone1 = backbone0 = false;/$1        blockable = factored_but_on_reconstruction_stack = backbone1 =\n        backbone0 = false;/
-' "$DEST/flags.hpp"
-grep -q 'blockable = factored_but_on_reconstruction_stack = backbone1 =' "$DEST/flags.hpp" || {
-  echo "patch-for-r: could not initialise the flags in flags.hpp" >&2
+fi
+printf '\n' >> "$DEST/citten.c"
+[ "$(tail -c 1 "$DEST/citten.c" | od -An -c | tr -d ' ')" = '\n' ] || {
+  echo "patch-for-r: could not end citten.c with a newline" >&2
   exit 1
 }
 
-# ------------------------------------------------- vivify.cpp: <tuple>
-# vivify.cpp uses std::tuple without including <tuple>. libstdc++ 12 stops
-# providing it transitively at C++20, which zusmt compiles at (OpenSMT needs
-# it), and the ubuntu-clang container then fails to compile the file. Upstream
-# rel-3.1.1 adds the include itself. This rule refuses to run once upstream has
-# it, so the bump that brings it also drops the rule, and it fails if its
-# anchor moves rather than leaving the file unpatched.
-if grep -q '^#include <tuple>$' "$DEST/vivify.cpp"; then
-  echo "patch-for-r: vivify.cpp already includes <tuple>; drop this rule" >&2
+# ------------------------------------------- resources.cpp: <time.h>
+# rel-3.1.1's resources.cpp calls clock_gettime with CLOCK_MONOTONIC and
+# CLOCK_PROCESS_CPUTIME_ID whenever _POSIX_C_SOURCE is defined, but includes
+# only <sys/time.h>, <sys/resource.h>, <sys/types.h> and <unistd.h>, which
+# need not declare them. glibc's headers happen to; under libc++ in the
+# clang23 container (CRAN's clang flavour) nothing does, and the file fails
+# to compile. This adds the header POSIX names for them, and refuses to run
+# once upstream includes it.
+if grep -q '^#include <time.h>$' "$DEST/resources.cpp"; then
+  echo "patch-for-r: resources.cpp already includes <time.h>; drop this rule" >&2
   exit 1
 fi
-perl -pi -e 's/^#include <utility>$/#include <tuple>\n#include <utility>/' \
-  "$DEST/vivify.cpp"
-grep -q '^#include <tuple>$' "$DEST/vivify.cpp" || {
-  echo "patch-for-r: could not add #include <tuple> to vivify.cpp" >&2
+perl -pi -e 's/^#include <sys\/time\.h>$/#include <sys\/time.h>\n#include <time.h>/' \
+  "$DEST/resources.cpp"
+grep -q '^#include <time.h>$' "$DEST/resources.cpp" || {
+  echo "patch-for-r: could not add #include <time.h> to resources.cpp" >&2
+  exit 1
+}
+
+# ------------------------------- walk.hpp: ClauseOrBinary on 64-bit Windows
+# rel-3.1.1 packs ClauseOrBinary into 8 bytes with bit-fields and checks it
+# with a static_assert, which fails on 64-bit Windows for two reasons:
+# - it picks its 32-bit layout when ULONG_MAX == UINT_MAX, which is true of
+#   LLP64, where long is 32 bits but pointers are 64;
+# - MinGW lays bit-fields out as MSVC does, starting a new unit whenever the
+#   declared type changes, so `bool binary : 1` beside `unsigned` or
+#   `uintptr_t` fields takes a unit of its own.
+# The rule tests the pointer width instead, and declares each `binary` with
+# its neighbours' type. The layout GCC and clang give elsewhere is unchanged
+# (bit 0 of the first word in both union members, which walk.cpp relies on),
+# and the static_asserts upstream wrote then hold on Windows too. It refuses
+# to run once upstream tests UINTPTR_MAX.
+if grep -q 'UINTPTR_MAX' "$DEST/walk.hpp"; then
+  echo "patch-for-r: walk.hpp already tests UINTPTR_MAX; drop this rule" >&2
+  exit 1
+fi
+perl -0777 -pi -e '
+  s/#if \(\(ULONG_MAX\) == \(UINT_MAX\)\)/#if ((UINTPTR_MAX) == (UINT_MAX))/;
+  s/(struct ClausePtr \{\n      )bool binary : 1;/${1}uintptr_t binary : 1;/;
+  s/(struct TaggedBinary \{\n      )bool binary : 1;/${1}unsigned binary : 1;/;
+' "$DEST/walk.hpp"
+[ "$(grep -c 'UINTPTR_MAX\|uintptr_t binary : 1;\|unsigned binary : 1;' "$DEST/walk.hpp")" -eq 3 ] || {
+  echo "patch-for-r: could not fix ClauseOrBinary's layout in walk.hpp" >&2
   exit 1
 }
 

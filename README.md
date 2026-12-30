@@ -134,7 +134,7 @@ bundled copyright notices. The vendored sources carry a small set of patches, ap
 `tools/patches/opensmt.sh`, so that the solver writes to R's console rather than to stdout, raises exceptions
 instead of calling `exit()`, and stops when you interrupt it.
 
-CaDiCaL 3.0.1, under `src/vendor/cadical/`, imported by `tools/vendor-cadical.sh` and recorded in
+CaDiCaL 3.1.1, under `src/vendor/cadical/`, imported by `tools/vendor-cadical.sh` and recorded in
 `tools/vendor/cadical/`. CaDiCaL is MIT licensed too (`inst/CADICAL_LICENSE`), and is rewritten
 mechanically by `tools/patches/cadical.sh` in the same way: output to R's console, fatal
 paths to R errors, and no fork or exec.

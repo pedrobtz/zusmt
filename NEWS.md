@@ -7,6 +7,8 @@
   `write_dimacs()` of `zusat` 0.1.0, unchanged. `zusat` users install zusmt
   instead. The two APIs are separate: a SAT solver handle is refused by the
   `smt_*` functions and an SMT one by the `sat_*` functions.
+* The bundled CaDiCaL is now 3.1.1 (from 3.0.1; #54). Upstream's own fixes
+  replace two of the local patches.
 * The SAT classes are renamed for their new home: `zusat_solver`,
   `zusat_solution` and `zusat_solutions` are now `zusmt_sat_solver`,
   `zusmt_sat_solution` and `zusmt_sat_solutions`, with their methods and
