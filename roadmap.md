@@ -511,7 +511,7 @@ repository's callers, which is for the maintainer to decide.
 | [S3 — Names](#stage-s3--names) | quick | [#44](https://github.com/pedrobtz/zusmt/issues/44) | [#53](https://github.com/pedrobtz/zusmt/pull/53) | 2026-12-30 |
 | [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [#45](https://github.com/pedrobtz/zusmt/issues/45) | [#90](https://github.com/pedrobtz/zusmt/pull/90) | 2026-12-30 |
 | [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [#46](https://github.com/pedrobtz/zusmt/issues/46) | [zusat#31](https://github.com/pedrobtz/zusat/pull/31) | 2026-12-30 |
-| [S6 — Vendored layout](#stage-s6--vendored-layout) | quick, then full | [#47](https://github.com/pedrobtz/zusmt/issues/47) | | |
+| [S6 — Vendored layout](#stage-s6--vendored-layout) | quick, then full | [#47](https://github.com/pedrobtz/zusmt/issues/47) | [#91](https://github.com/pedrobtz/zusmt/pull/91), [#92](https://github.com/pedrobtz/zusmt/pull/92) | 2026-12-30 |
 | [S7 — Review](#stage-s7--review) | full | [#48](https://github.com/pedrobtz/zusmt/issues/48) | | |
 <!-- markdownlint-enable MD013 -->
 
@@ -627,6 +627,12 @@ The layout landed in [#91](https://github.com/pedrobtz/zusmt/pull/91):
 - The scripts are `tools/patches/opensmt.sh` and `tools/patches/cadical.sh` *(my call on the names)*.
 - `tools/provenance.sh` writes `src/vendor/PROVENANCE`, and both verify scripts check it.
 - `CLAUDE.md` records the exception to the native-code rule.
+
+The bump is [#92](https://github.com/pedrobtz/zusmt/pull/92), CaDiCaL `rel-3.1.1` (commit `601d873`):
+- Upstream now initialises every `Flags` bit and includes `<tuple>` in `vivify.cpp`, so both of those rules refused to run, as designed, and are gone.
+- One new rule ends `citten.c`, which is new in 3.1.1, with a newline: clang's `-pedantic` reported it as `-Wnewline-eof`.
+- `kitten` is now `citten`, and there are four new sources (`ddfw.cpp`, `extprop.cpp`, `exttoint.cpp`, `ipasir2.cpp`).
+- Emil Landbeck joins CaDiCaL's copyright holders and `Authors@R`.
 
 ### Stage S7 — Review
 

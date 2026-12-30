@@ -55,21 +55,15 @@ void Logger::log (Internal *internal, const Clause *c, const char *fmt,
       Rprintf (" glue %d redundant", c->glue);
     else
       Rprintf (" irredundant");
-    Rprintf (" size %d clause[%" PRId64 "]", c->size, c->id);
+    if (c->moved)
+      Rprintf (" size %d clause[%" PRId64 "]", c->size, c->copy->id);
+    else
+      Rprintf (" size %d clause[%" PRId64 "]", c->size, c->id);
     if (c->moved)
       Rprintf (" ... (moved)");
     else {
-      if (internal->opts.logsort) {
-        vector<int> s;
-        for (const auto &lit : *c)
-          s.push_back (lit);
-        sort (s.begin (), s.end (), clause_lit_less_than ());
-        for (const auto &lit : s)
-          Rprintf (" %d", lit);
-      } else {
-        for (const auto &lit : *c) {
-          Rprintf (" %s", loglit (internal, lit).c_str ());
-        }
+      for (const auto &lit : *c) {
+        Rprintf (" %s", loglit (internal, lit).c_str ());
       }
     }
   } else if (internal->level)
@@ -89,12 +83,12 @@ void Logger::log (Internal *internal, const Gate *g, const char *fmt, ...) {
   vprintf (fmt, ap);
   va_end (ap);
   if (g) {
-    Rprintf ("%s%s gate[%" PRIu64 "] (arity: %zu) %s := %s",
+    Rprintf ("%s%s gate[%" PRIu64 "] (arity: %d) %s := %s",
             special_gate_str (g->degenerated_gate).c_str (),
             g->garbage ? " garbage" : "", g->id, g->arity (),
             loglit (internal, g->lhs).c_str (),
             string_of_gate (g->tag).c_str ());
-    for (const auto &lit : g->rhs) {
+    for (const auto &lit : *g) {
       Rprintf (" %s", loglit (internal, lit).c_str ());
     }
   } else
@@ -114,17 +108,8 @@ void Logger::log (Internal *internal, const vector<int> &c, const char *fmt,
   va_start (ap, fmt);
   vprintf (fmt, ap);
   va_end (ap);
-  if (internal->opts.logsort) {
-    vector<int> s;
-    for (const auto &lit : c)
-      s.push_back (lit);
-    sort (s.begin (), s.end (), clause_lit_less_than ());
-    for (const auto &lit : s)
-      Rprintf (" %d", lit);
-  } else {
-    for (const auto &lit : c)
-      Rprintf (" %d", lit);
-  }
+  for (const auto &lit : c)
+    Rprintf (" %d", lit);
   Rprintf ("%c", '\n');
   tout.normal ();
   ((void) 0);
@@ -142,17 +127,8 @@ void Logger::log (Internal *internal,
   va_start (ap, fmt);
   vprintf (fmt, ap);
   va_end (ap);
-  if (internal->opts.logsort) {
-    vector<int> s;
-    for (auto p = begin; p != end; p++)
-      s.push_back (*p);
-    sort (s.begin (), s.end (), clause_lit_less_than ());
-    for (const auto &lit : s)
-      Rprintf (" %d", lit);
-  } else {
-    for (auto p = begin; p != end; p++)
-      Rprintf (" %d", *p);
-  }
+  for (auto p = begin; p != end; p++)
+    Rprintf (" %d", *p);
   Rprintf ("%c", '\n');
   tout.normal ();
   ((void) 0);

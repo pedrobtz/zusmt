@@ -67,31 +67,37 @@ int inline Internal::shrink_literal (int lit, int blevel,
                                      unsigned max_trail) {
   assert (val (lit) < 0);
 
-  Flags &f = flags (lit);
-  Var &v = var (lit);
-  assert (v.level <= blevel);
+  Flags *f = &flags (lit);
+  Var *v = &var (lit);
+  assert (v->level <= blevel);
 
-  if (!v.level) {
+  if (!v->level) {
     LOG ("skipping root level assigned %d", (lit));
     return 0;
   }
 
-  if (v.reason == external_reason) {
+  if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
-    v.reason = learn_external_reason_clause (-lit, 0, true);
-    if (!v.reason) {
-      assert (!v.level);
+    int64_t before = stats.enlarge;
+    Clause *res = learn_external_reason_clause (-lit, 0, true);
+    if (before < stats.enlarge) {
+      v = &var(lit);
+      f = &flags(lit);
+    }
+    v->reason = res;
+     if (!v->reason) {
+      assert (!v->level);
       return 0;
     }
   }
-  assert (v.reason != external_reason);
-  if (f.shrinkable) {
+  assert (v->reason != external_reason);
+  if (f->shrinkable) {
     LOG ("skipping already shrinkable literal %d", (lit));
     return 0;
   }
 
-  if (v.level < blevel) {
-    if (f.removable) {
+  if (v->level < blevel) {
+    if (f->removable) {
       LOG ("skipping removable thus shrinkable %d", (lit));
       return 0;
     }
@@ -101,17 +107,17 @@ int inline Internal::shrink_literal (int lit, int blevel,
       return 0;
     }
     LOG ("literal %d on lower blevel %u < %u not removable/shrinkable",
-         (lit), v.level, blevel);
+         (lit), v->level, blevel);
     return -1;
   }
 
   LOG ("marking %d as shrinkable", lit);
-  f.shrinkable = true;
-  f.poison = false;
+  f->shrinkable = true;
+  f->poison = false;
   shrinkable.push_back (lit);
   if (opts.shrinkreap) {
     assert (max_trail < trail.size ());
-    const unsigned dist = max_trail - v.trail;
+    const unsigned dist = max_trail - v->trail;
     reap.push (dist);
   }
   return 1;
@@ -158,8 +164,7 @@ void inline Internal::shrunken_block_no_uip (
     const std::vector<int>::reverse_iterator &rbegin_block,
     const std::vector<int>::reverse_iterator &rend_block,
     unsigned &block_minimized, const int uip0) {
-  STOP (shrink);
-  START (minimize);
+  PROFILE_SCOPE_INTERRUPT_WITH (shrink, minimize);
   assert (rend_block > rbegin_block);
   LOG ("no UIP found, now minimizing");
   for (auto p = rbegin_block; p != rend_block; ++p) {
@@ -174,8 +179,6 @@ void inline Internal::shrunken_block_no_uip (
       assert (flags (lit).keep);
     }
   }
-  STOP (minimize);
-  START (shrink);
 }
 
 void Internal::push_literals_of_block (
@@ -242,8 +245,10 @@ unsigned inline Internal::shrink_along_reason (int uip, int blevel,
   assert (v.level == blevel);
   assert (v.reason);
 
-  if (opts.minimizeticks)
-    stats.ticks.search[stable]++;
+  if (opts.minimizeticks) {
+    stable ? stats.ticks_search_stable++ : stats.ticks_search_unstable++;
+    stats.ticks++;
+  }
 
   if (resolve_large_clauses || v.reason->size == 2) {
     const Clause &c = *v.reason;
@@ -427,7 +432,7 @@ void Internal::shrink_and_minimize_clause () {
   assert (opts.minimize || opts.shrink > 0);
   LOG (clause, "shrink first UIP clause");
 
-  START (shrink);
+  PROFILE_SCOPE (shrink);
   external->check_learned_clause (); // check 1st UIP learned clause first
   MSORT (opts.radixsortlim, clause.begin (), clause.end (),
          shrink_trail_negative_rank (this), shrink_trail_larger (this));
@@ -491,17 +496,16 @@ void Internal::shrink_and_minimize_clause () {
        old_size - clause.size (), total_minimized);
 
   stats.shrunken += total_shrunken;
-  stats.minishrunken += total_minimized;
-  STOP (shrink);
+  stats.shrunken_minimize += total_minimized;
+  PROFILE_SCOPE_EARLY_EXIT (shrink);
 
-  START (minimize);
+  PROFILE_SCOPE (minimize);
   clear_minimized_literals ();
   for (auto p = minimize_chain.rbegin (); p != minimize_chain.rend ();
        p++) {
     lrat_chain.push_back (*p);
   }
   minimize_chain.clear ();
-  STOP (minimize);
 }
 
 } // namespace CaDiCaL

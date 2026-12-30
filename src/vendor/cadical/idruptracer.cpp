@@ -29,12 +29,14 @@ IdrupTracer::IdrupTracer (Internal *i, File *f, bool b)
 #else
   (void) b;
 #endif
+  assert (file);
   piping = file->piping ();
 }
 
 void IdrupTracer::connect_internal (Internal *i) {
   internal = i;
-  file->connect_internal (internal);
+  if (file)
+    file->connect_internal (internal);
   LOG ("IDRUP TRACER connected to internal");
 }
 

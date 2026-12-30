@@ -457,7 +457,7 @@ sat_option <- function(solver, name, value) {
 
 #' Version of the bundled CaDiCaL
 #'
-#' @return A single string, for example `"cadical-3.0.1"`.
+#' @return A single string, for example `"cadical-3.1.1"`.
 #' @export
 #' @examples
 #' sat_signature()

@@ -12,6 +12,7 @@ CADICAL_OBJECTS = \
   vendor/cadical/block.o \
   vendor/cadical/ccadical.o \
   vendor/cadical/checker.o \
+  vendor/cadical/citterr.o \
   vendor/cadical/clause.o \
   vendor/cadical/collect.o \
   vendor/cadical/compact.o \
@@ -21,6 +22,7 @@ CADICAL_OBJECTS = \
   vendor/cadical/constrain.o \
   vendor/cadical/contract.o \
   vendor/cadical/cover.o \
+  vendor/cadical/ddfw.o \
   vendor/cadical/decide.o \
   vendor/cadical/decompose.o \
   vendor/cadical/deduplicate.o \
@@ -30,8 +32,9 @@ CADICAL_OBJECTS = \
   vendor/cadical/elimfast.o \
   vendor/cadical/ema.o \
   vendor/cadical/extend.o \
-  vendor/cadical/external_propagate.o \
   vendor/cadical/external.o \
+  vendor/cadical/extprop.o \
+  vendor/cadical/exttoint.o \
   vendor/cadical/factor.o \
   vendor/cadical/file.o \
   vendor/cadical/flags.o \
@@ -42,6 +45,7 @@ CADICAL_OBJECTS = \
   vendor/cadical/idruptracer.o \
   vendor/cadical/instantiate.o \
   vendor/cadical/internal.o \
+  vendor/cadical/ipasir2.o \
   vendor/cadical/lidruptracer.o \
   vendor/cadical/limit.o \
   vendor/cadical/logging.o \
@@ -87,9 +91,8 @@ CADICAL_OBJECTS = \
   vendor/cadical/veripbtracer.o \
   vendor/cadical/version.o \
   vendor/cadical/vivify.o \
-  vendor/cadical/walk_full_occs.o \
   vendor/cadical/walk.o \
   vendor/cadical/warmup.o \
   vendor/cadical/watch.o \
-  vendor/cadical/kitten.o \
+  vendor/cadical/citten.o \
   $(NULL)

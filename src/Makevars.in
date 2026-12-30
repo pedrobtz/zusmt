@@ -7,7 +7,7 @@
 
 # One standard for both solvers. OpenSMT needs C++20; CaDiCaL (from zusat)
 # was pinned to C++17 only because libstdc++ 12 stops giving vivify.cpp
-# <tuple> at C++20, which tools/patches/cadical.sh now adds.
+# <tuple> at C++20, which CaDiCaL rel-3.1.1 now includes itself.
 CXX_STD = CXX20
 
 # -Ivendor/opensmt because upstream includes its own headers as <api/Foo.h>,

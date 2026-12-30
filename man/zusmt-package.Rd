@@ -98,6 +98,7 @@ Other contributors:
   \item Nils Froleyks (Author of the bundled CaDiCaL solver) [copyright holder]
   \item Florian Pollitt (Author of the bundled CaDiCaL solver) [copyright holder]
   \item Tobias Faller (Author of the bundled CaDiCaL solver) [copyright holder]
+  \item Emil Landbeck (Author of the bundled CaDiCaL solver) [copyright holder]
 }
 
 }

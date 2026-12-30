@@ -127,43 +127,18 @@ perl -pi -e '
   s/^  int fd = fileno \(f\);$/  int fd = fileno (f);/;
 ' "$DEST/terminal.cpp"
 
-# --------------------------------------- flags.hpp: initialise every flag
-# Flags () leaves two one-bit fields unset, blockable and
-# factored_but_on_reconstruction_stack. Neither is read before it is written,
-# but factored_but_on_reconstruction_stack shares a byte with status, which
-# the compiler tests by masking that byte, so valgrind reports "Conditional
-# jump or move depends on uninitialised value(s)" in External::internalize on
-# every clause, assumption and constraint (the zusat-into-zusmt pre-flight,
-# 30 December 2026). Upstream rel-3.1.1 initialises the field, renamed
-# factored, and drops blockable; this rule refuses to run once the field is
-# gone, so the bump that brings the fix also drops the rule.
-grep -q 'factored_but_on_reconstruction_stack' "$DEST/flags.hpp" || {
-  echo "patch-for-r: flags.hpp has no factored_but_on_reconstruction_stack; drop this rule" >&2
-  exit 1
-}
-perl -0777 -pi -e '
-  s/(    seen = keep = poison = removable = shrinkable = added = sweep =\n)        backbone1 = backbone0 = false;/$1        blockable = factored_but_on_reconstruction_stack = backbone1 =\n        backbone0 = false;/
-' "$DEST/flags.hpp"
-grep -q 'blockable = factored_but_on_reconstruction_stack = backbone1 =' "$DEST/flags.hpp" || {
-  echo "patch-for-r: could not initialise the flags in flags.hpp" >&2
-  exit 1
-}
-
-# ------------------------------------------------- vivify.cpp: <tuple>
-# vivify.cpp uses std::tuple without including <tuple>. libstdc++ 12 stops
-# providing it transitively at C++20, which zusmt compiles at (OpenSMT needs
-# it), and the ubuntu-clang container then fails to compile the file. Upstream
-# rel-3.1.1 adds the include itself. This rule refuses to run once upstream has
-# it, so the bump that brings it also drops the rule, and it fails if its
-# anchor moves rather than leaving the file unpatched.
-if grep -q '^#include <tuple>$' "$DEST/vivify.cpp"; then
-  echo "patch-for-r: vivify.cpp already includes <tuple>; drop this rule" >&2
+# ------------------------------------------- citten.c: final newline
+# rel-3.1.1's citten.c ends without a newline, which clang's -pedantic
+# reports as -Wnewline-eof in the install log of every leg that adds
+# -pedantic (clang23, and CRAN's clang flavours). This rule refuses to run
+# once upstream ends the file with one, so a later bump drops it.
+if [ "$(tail -c 1 "$DEST/citten.c" | od -An -c | tr -d ' ')" = '\n' ]; then
+  echo "patch-for-r: citten.c already ends with a newline; drop this rule" >&2
   exit 1
 fi
-perl -pi -e 's/^#include <utility>$/#include <tuple>\n#include <utility>/' \
-  "$DEST/vivify.cpp"
-grep -q '^#include <tuple>$' "$DEST/vivify.cpp" || {
-  echo "patch-for-r: could not add #include <tuple> to vivify.cpp" >&2
+printf '\n' >> "$DEST/citten.c"
+[ "$(tail -c 1 "$DEST/citten.c" | od -An -c | tr -d ' ')" = '\n' ] || {
+  echo "patch-for-r: could not end citten.c with a newline" >&2
   exit 1
 }
 
