@@ -142,7 +142,8 @@ One row per limit the package enforces. "Straddled by" is the test of
 | SAT: `sat_solutions(limit)` | solutions | gap #64 |
 | SMT: `smt_check(timeout)` | seconds | tests/testthat/test-timeout.R (0 refused, 1e-9 accepted, NA and negative refused, Inf means none) |
 | SMT: `smt_check(timeout)`, the upper end | seconds | gap #61 |
-| SMT: `kMaxNesting` (10000) | parenthesis depth | gap #86 |
+| SMT: `kMaxNesting` (10000) | parenthesis depth | tests/testthat/test-api.R "the nesting cap is exact" (9999 and 10000 run, 10001 refused with `zusmt_input_too_deep`) |
+| SMT: C stack guard (`kStackReserve`, 256 KB below the budget) | bytes of C stack | tests/testthat/test-api.R "on a small C stack the guard raises a classed error" (a 512 KB budget: 20 levels run; 10,000 levels and a 5,000-long define-fun core refused with `zusmt_input_too_deep`), "a 20,000-long define-fun chain" and "where R does not know the stack" (the OS figure, against R's) |
 | SMT: condition message buffer (4096) | bytes | gap #87 |
 | SMT: supported logics (8) | logic name | tests/testthat/test-logics.R, test-api.R (every logic solved both ways; QF_BV refused) |
 <!-- markdownlint-enable MD013 -->

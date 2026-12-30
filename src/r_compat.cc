@@ -1,12 +1,15 @@
 #include "r_compat.h"
+#include "boundary.h"
 
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
 
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <stdexcept>
 #include <chrono>
 #include <streambuf>
@@ -297,4 +300,34 @@ void zusmt::clear_error() {
 
 bool zusmt::error_was_reported() {
     return error_flag();
+}
+
+zusmt::StackGuard::StackGuard(double budget)
+    : previous_base_(detail::stack_state.base), previous_usable_(detail::stack_state.usable) {
+    std::uintptr_t const base = detail::frame_address();
+    // NaN (R's NA) means R does not know; a negative budget means R thinks
+    // the stack is already exhausted, which leaves nothing to use.
+    double bytes = budget;
+    if (std::isnan(bytes)) {
+        bytes = static_cast<double>(os_stack_remaining(base));
+        if (bytes <= 0) bytes = 1024.0 * 1024.0;
+    }
+    double usable = bytes - static_cast<double>(kStackReserve);
+    if (!(usable > 0)) usable = 0;
+    // Clamped: Inf, or a figure past the address space, means no bound.
+    double const most = static_cast<double>(std::numeric_limits<std::uintptr_t>::max() / 2);
+    if (usable > most) usable = most;
+    detail::stack_state = {base, static_cast<std::uintptr_t>(usable)};
+}
+
+zusmt::StackGuard::~StackGuard() {
+    detail::stack_state = {previous_base_, previous_usable_};
+}
+
+void zusmt::detail::stack_exhausted() {
+    throw zusmt::condition_error(
+        "zusmt_input_too_deep",
+        "a term is nested too deeply for the C stack left to this call, so the call was "
+        "abandoned before the stack ran out. The solver takes 10,000 levels, or fewer where "
+        "the C stack is small.");
 }

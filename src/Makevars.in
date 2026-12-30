@@ -150,5 +150,5 @@ OPENSMT_OBJECTS = \
 	vendor/opensmt/unsatcores/UnsatCoreBuilder.o
 # <<< generated
 
-OBJECTS = init.o toolchain.o solver.o probe_interrupt.o r_compat.o $(OPENSMT_OBJECTS) \
+OBJECTS = init.o toolchain.o solver.o probe_interrupt.o r_compat.o stack_os.o $(OPENSMT_OBJECTS) \
           zusat.o zusat_options.o $(CADICAL_OBJECTS)

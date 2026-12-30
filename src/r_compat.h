@@ -10,6 +10,7 @@
 // use what is declared here, mechanically and reproducibly, so a version bump
 // re-applies the same rules rather than re-deriving them from a check log.
 
+#include <cstdint>
 #include <ostream>
 #include <string>
 
@@ -134,6 +135,88 @@ bool should_stop();
 // around every solve and perturb reproducibility of the user's own draws.
 int pseudo_rand();
 void pseudo_srand(unsigned int seed);
+
+// A guard on the C stack for the vendored solver's recursive functions (#93).
+//
+// The parser is iterative, but building a term from the syntax tree
+// (Interpret::parseTerm, sortFromASTNode), reading an s-expression
+// (ConfValue) and printing a term (Logic::printTerm_, Logic::pp) recurse once
+// per level, so a deep enough input overflows the C stack. A fixed depth
+// cannot prevent that: a level costs from about 128 bytes (-O2) to about 4 KB
+// (gcc ASan with LTO), stacks run from 512 KB to 64 MB, and a chain of
+// define-funs builds a term of any depth from text three levels deep. So patch
+// rule 18 has each of those functions call check_stack() first, which
+// measures what is left and throws a classed condition_error, unwinding
+// through every destructor, before the stack runs out.
+//
+// The budget comes from R: Cstack_info() is API, and R_CStackLimit and its
+// relatives are not. Each SMT entry point arms a StackGuard with what is left
+// of it (stack_budget() in R). Its floor is the frame address at arming minus
+// the budget, plus a reserve for what runs below a guarded frame before the
+// next check; check_stack() compares the current frame address with it.
+// __builtin_frame_address() rather than the address of a local, because ASan
+// can move locals to a heap-allocated fake stack.
+//
+// Unarmed, as in any code not reached through an armed entry point,
+// check_stack() does nothing. Were R to longjmp past a guard (the boundary
+// forbids it, as for every C++ object), the state would stay armed with a
+// stale base; every guarded path arms its own guard first, so it is not read.
+class StackGuard {
+public:
+    // `budget` is the number of bytes R says are left, or NaN where R does
+    // not know (Cstack_info() gives NA); then the operating system's own
+    // figure for this thread's stack is used, and failing that 1 MB.
+    explicit StackGuard(double budget);
+    ~StackGuard();
+    StackGuard(StackGuard const &) = delete;
+    StackGuard & operator=(StackGuard const &) = delete;
+
+private:
+    std::uintptr_t previous_base_;
+    std::uintptr_t previous_usable_;
+};
+
+// What StackGuard keeps back below the floor, for the frames between two
+// checks and for the throw itself.
+constexpr std::uintptr_t kStackReserve = 256 * 1024;
+
+namespace detail {
+// The armed guard: the frame address at arming, and how many bytes below it
+// a guarded function may start. Zero `base` means unarmed. A plain struct, not
+// a thread_local: there are no threads in the vendored code (and a
+// non-trivial thread_local at namespace scope does not link on mingw).
+struct StackState {
+    std::uintptr_t base;
+    std::uintptr_t usable;
+};
+inline StackState stack_state = {0, 0};
+
+[[noreturn]] void stack_exhausted();
+
+inline std::uintptr_t frame_address() {
+#if defined(__GNUC__) || defined(__clang__)
+    return reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0));
+#else
+    char probe = 0;
+    return reinterpret_cast<std::uintptr_t>(&probe);
+#endif
+}
+}  // namespace detail
+
+// Throws zusmt::condition_error("zusmt_input_too_deep") once the stack used
+// since the guard was armed exceeds the budget less the reserve. The distance
+// is taken in whichever direction the stack grows.
+inline void check_stack() {
+    detail::StackState const state = detail::stack_state;
+    if (state.base == 0) return;
+    std::uintptr_t const here = detail::frame_address();
+    std::uintptr_t const used = state.base > here ? state.base - here : here - state.base;
+    if (used > state.usable) detail::stack_exhausted();
+}
+
+// The bytes between `here` and the far end of this thread's stack, as the
+// operating system reports them, or 0 where it will not say (src/stack_os.cc).
+std::uintptr_t os_stack_remaining(std::uintptr_t here);
 
 }  // namespace zusmt
 

@@ -93,12 +93,20 @@ namespace opensmt {
       ASTNode(ASTType t, char* v) : type(t), tok({tokens::t_none}), val(v), children(NULL) {}
       ASTNode(ASTNode const &) = delete;
       ASTNode & operator=(ASTNode const &) = delete;
-      ~ASTNode() {
-          if (children) {
-              for (auto ci = children->begin(); ci != children->end(); ci++) {
-                  delete *ci;
-              };
-              delete children;
+      ~ASTNode() {  /* zusmt: patch rule 19 -- iterative, so a deep tree cannot overflow the stack */
+          std::vector<ASTNode *> pending;
+          auto take = [&pending](std::vector<ASTNode *> *& list) {
+              if (list == nullptr) return;
+              for (ASTNode * child : *list) if (child != nullptr) pending.push_back(child);
+              delete list;
+              list = nullptr;
+          };
+          take(children);
+          while (not pending.empty()) {
+              ASTNode * node = pending.back();
+              pending.pop_back();
+              take(node->children);
+              delete node;  /* its children are gone, so this does not recurse */
           }
           free(val);
       }

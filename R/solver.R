@@ -4,15 +4,15 @@
 
 solver_new <- function(logic = "QF_UF", unsat_cores = FALSE,
                        interpolants = FALSE) {
-  .Call(C_solver_new, logic, unsat_cores, interpolants)
+  .Call(C_solver_new, logic, unsat_cores, interpolants, stack_budget())
 }
 
 solver_assert_var <- function(solver, name, negated = FALSE) {
-  invisible(.Call(C_solver_assert_var, solver, name, negated))
+  invisible(.Call(C_solver_assert_var, solver, name, negated, stack_budget()))
 }
 
 solver_check <- function(solver, timeout = Inf) {
-  result <- .Call(C_solver_check, solver, as.double(timeout))
+  result <- .Call(C_solver_check, solver, as.double(timeout), stack_budget())
 
   if (identical(result, "timeout")) {
     # A timeout is an "unknown" -- the solver stopped without deciding, which
@@ -76,9 +76,34 @@ throw_from_cpp <- function() {
 }
 
 solver_assert_pigeonhole <- function(solver, holes) {
-  invisible(.Call(C_solver_assert_pigeonhole, solver, as.integer(holes)))
+  invisible(.Call(C_solver_assert_pigeonhole, solver, as.integer(holes), stack_budget()))
 }
 
 arm_test_interrupt <- function(polls) {
   invisible(.Call(C_arm_test_interrupt, as.integer(polls)))
+}
+
+# The C stack left to the caller, in bytes, for the stack guard each SMT entry
+# point arms (#93; zusmt::StackGuard in src/r_compat.h). Cstack_info() is API,
+# where the C globals behind it are not. NA where R does not know -- embedded,
+# or an unlimited stack -- and the guard then asks the operating system. A
+# function of its own so the tests can mock a small stack.
+stack_budget <- function() {
+  info <- Cstack_info()
+  as.double(info[["size"]]) - as.double(info[["current"]])
+}
+
+# The nesting cap (kMaxNesting in src/solver.cc), for the tests.
+max_nesting <- function() {
+  .Call(C_max_nesting)
+}
+
+# The operating system's figure for the C stack left, the guard's fallback.
+os_stack_remaining <- function() {
+  .Call(C_os_stack_remaining)
+}
+
+# Whether the package was compiled under AddressSanitizer, for the tests.
+address_sanitized <- function() {
+  .Call(C_address_sanitized)
 }

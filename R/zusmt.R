@@ -50,7 +50,7 @@ smt_solver <- function(logic = "QF_UF", unsat_cores = FALSE,
   }
   structure(
     list(
-      ptr = .Call(C_solver_new, logic, unsat_cores, interpolants),
+      ptr = .Call(C_solver_new, logic, unsat_cores, interpolants, stack_budget()),
       logic = logic
     ),
     class = "zusmt_solver"
@@ -79,6 +79,10 @@ smt_solver <- function(logic = "QF_UF", unsat_cores = FALSE,
 #' @return A character vector of assertions in the solver's own printed form,
 #'   or of names when `named_only = TRUE`. If any assertion in the core was
 #'   named, the names come back as the vector's `names()`.
+#'
+#'   A term built deep through `define-fun`, deeper than the C stack can
+#'   print, is refused with an error of class `zusmt_input_too_deep`;
+#'   `named_only = TRUE` still works for it.
 #' @seealso [smt_solver()], [smt_check()]
 #' @export
 #' @examples
@@ -94,7 +98,7 @@ smt_solver <- function(logic = "QF_UF", unsat_cores = FALSE,
 #' smt_unsat_core(s, named_only = TRUE)
 smt_unsat_core <- function(solver, named_only = FALSE) {
   check_solver(solver)
-  .Call(C_solver_unsat_core, solver$ptr, named_only)
+  .Call(C_solver_unsat_core, solver$ptr, named_only, stack_budget())
 }
 
 #' The logics this package supports
@@ -136,8 +140,11 @@ smt_logics <- function() {
 #' * `zusmt_unsupported_input`: an assertion is outside what the solver's
 #'   logic can decide -- a non-difference constraint under `QF_IDL` or
 #'   `QF_RDL`. The assertion is not added.
-#' * `zusmt_input_too_deep`: the text nests more than 10,000 levels of
-#'   parentheses, which would overflow the C stack. Nothing has run.
+#' * `zusmt_input_too_deep`: the input nests deeper than the solver can
+#'   take: 10,000 levels of parentheses, or fewer where the C stack is small.
+#'   Text past 10,000 levels is refused before anything runs. Below that, a
+#'   command whose terms need more C stack than is left fails with the same
+#'   class, and the commands before it have taken effect.
 #'
 #' @section Differences from SMT-LIB:
 #' These come from the bundled solver, and are worth knowing when running a
@@ -172,7 +179,7 @@ smt_assert <- function(solver, text) {
   if (!is.character(text) || length(text) != 1L) {
     stop("`text` must be a single string", call. = FALSE)
   }
-  printed <- .Call(C_solver_run, solver$ptr, text)
+  printed <- .Call(C_solver_run, solver$ptr, text, stack_budget())
   if (nzchar(printed)) cat(printed)
   invisible(solver)
 }
@@ -239,7 +246,7 @@ smt_check <- function(solver, timeout = Inf) {
 #' smt_model(s)
 smt_model <- function(solver) {
   check_solver(solver)
-  .Call(C_solver_model, solver$ptr)
+  .Call(C_solver_model, solver$ptr, stack_budget())
 }
 
 #' A Craig interpolant between two groups of assertions
@@ -286,7 +293,7 @@ smt_interpolant <- function(solver, a) {
   if (!is.character(a) || length(a) == 0L || anyNA(a)) {
     stop("`a` must be a character vector of assertion names", call. = FALSE)
   }
-  .Call(C_solver_interpolant, solver$ptr, a)
+  .Call(C_solver_interpolant, solver$ptr, a, stack_budget())
 }
 
 #' Release a solver

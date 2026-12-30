@@ -146,6 +146,7 @@ std::string Logic::printSym(SymRef sr) const {
 }
 
 std::string Logic::pp(PTRef tr) const {
+    zusmt::check_stack();  /* zusmt: patch rule 18 */
     Pterm const & t = getPterm(tr);
     SymRef sr = t.symb();
     std::string name_escaped = printSym(sr);
@@ -169,6 +170,7 @@ std::string Logic::pp(PTRef tr) const {
 }
 
 std::string Logic::printTerm_(PTRef tr, bool ext, bool safe) const {
+    zusmt::check_stack();  /* zusmt: patch rule 18 */
     std::stringstream ss;
 
     Pterm const & t = getPterm(tr);

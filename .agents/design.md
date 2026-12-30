@@ -1,0 +1,63 @@
+# zusmt design decisions
+
+The package's design so far lives in [roadmap.md](../roadmap.md) (each
+stage's decisions) and [CLAUDE.md](../CLAUDE.md) (the invariants). This file
+records decisions taken since, one section each, with the date and the issue
+that settled it.
+
+## Deep input and the C stack
+
+Decided 2026-12-30, in #93 (the maintainer approved the expert's option (b)).
+
+**The decision.** The solver takes 10,000 levels of nesting, or fewer where
+the C stack is small. Past that, the call raises `zusmt_input_too_deep` and the
+solver stays usable. Two mechanisms, each for a different part:
+
+- `kMaxNesting` (10,000, `src/solver.cc`) stays. It is the promise to users
+  and a cheap refusal before anything is parsed, and it is exact: 10,000
+  runs and 10,001 is refused.
+- A stack guard keeps the C stack safe. `zusmt::StackGuard`
+  (`src/r_compat.h`) is armed at each SMT `.Call` entry with
+  `stack_budget()`, from `Cstack_info()`. Patch rule 18 has the five
+  recursive functions in the vendored solver call `zusmt::check_stack()`
+  first: `parseTerm`, `sortFromASTNode`, `Logic::printTerm_`, `Logic::pp`
+  and `ConfValue(const ASTNode&)`. Once the stack used since arming passes
+  the budget less a 256 KB reserve, the check throws the classed error,
+  which unwinds through upstream's destructors to the boundary. Patch rule
+  19 makes `~ASTNode` iterative, since a destructor may neither overflow
+  nor throw.
+
+**Why not a fixed count.** A level costs about 128 bytes in `parseTerm` at
+`-O2`, about 500 bytes in `printTerm_`, and 3.3–4.2 KB under gcc ASan with
+LTO. Stacks run from 512 KB to 64 MB. So the safe depth varies about 4,000-fold
+between builds, and a count tuned to one build drifts with the next: the
+CaDiCaL 3.1.1 bump moved gcc-asan's edge from 7,500 to 5,000 levels without
+touching OpenSMT. A count also misses terms that are deep without deep text:
+a 20,000-long chain of `define-fun`s, each three levels deep, crashed
+`smt_unsat_core()` on a plain build with an 8 MB stack.
+
+**Details that are easy to get wrong.**
+
+- The budget comes from R's `Cstack_info()`, which is API. `R_CStackLimit`,
+  `R_CStackStart` and `R_CStackDir` are not, in R 4.6. Where `Cstack_info()`
+  gives `NA` (R embedded, or an unlimited stack), the guard asks the
+  operating system for the thread's stack (`src/stack_os.cc`), and failing
+  that assumes 1 MB.
+- The check compares `__builtin_frame_address(0)`, not the address of a
+  local, because ASan can move locals to a heap-allocated fake stack.
+- The vendored solver catches only `ApiException` and `std::logic_error`
+  (and `MainSolver` one `std::overflow_error`), so the guard's
+  `condition_error` reaches the firewall. `C_solver_interpolant()`, which
+  reclassifies upstream's exceptions as `zusmt_unsupported_input`, passes a
+  `condition_error` through unchanged.
+- No caller of `printTerm` or `pp` is a destructor or `noexcept`, so the
+  throw cannot reach `std::terminate` that way (checked 2026-12-30 over the
+  vendored tree and `src/`).
+- `ConfValue`'s copy constructor, assignment, destructor and `toString()`
+  recurse too, unguarded. Each has a smaller frame than the guarded
+  constructor (72, 88, 56 and 120 bytes against 152 under clang ASan), so a
+  value the constructor could build, they can walk.
+- The iterative destructor allocates its work list, so running out of
+  memory while freeing a tree calls `std::terminate`.
+- The recursion sites must be re-audited at each OpenSMT bump. A new
+  recursive function needs a line in rule 18.

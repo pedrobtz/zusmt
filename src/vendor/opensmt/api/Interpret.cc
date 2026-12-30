@@ -427,6 +427,7 @@ PTRef Interpret::resolveTerm(const char* s, vec<PTRef>&& args, SRef sortRef, Sym
 }
 
 PTRef Interpret::parseTerm(const ASTNode& term, LetRecords& letRecords) {
+    zusmt::check_stack();  /* zusmt: patch rule 18 */
     ASTType t = term.getType();
     if (t == TERM_T) {
         const char* name = (**(term.children->begin())).getValue();
@@ -1243,6 +1244,7 @@ SortSymbol Interpret::sortSymbolFromASTNode(ASTNode const & node) {
 }
 
 SRef Interpret::sortFromASTNode(ASTNode const & node) const {
+    zusmt::check_stack();  /* zusmt: patch rule 18 */
     auto type = node.getType();
     if (type == SYM_T or type == QSYM_T) {
         SortSymbol symbol(node.getValue(), 0);

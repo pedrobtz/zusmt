@@ -186,12 +186,18 @@ private:
 };
 
 // How deeply SMT-LIB input may nest. Upstream's parser is iterative (a bison
-// stack of 1Mi entries), but the term builder and the syntax tree's
-// destructor both recurse once per level, and 100,000 levels of (not ...)
-// overflowed the C stack. R turns a guard-page hit into an error only on some
-// platforms, and even there it longjmps out of the C++ frames, abandoning the
-// interpreter's state. 50,000 levels were measured to work on an 8 MB stack;
-// this leaves a wide margin below that for smaller stacks and other compilers.
+// stack of 1Mi entries), but the term builder recursed once per level, and
+// 100,000 levels of (not ...) overflowed the C stack. R turns a guard-page hit
+// into an error only on some platforms, and even there it longjmps out of the
+// C++ frames, abandoning the interpreter's state.
+//
+// This cap alone is not what keeps the stack safe, because no fixed count can
+// (#93): a level costs about 128 bytes at -O2 and 4 KB under gcc ASan, and a
+// chain of define-funs builds a term of any depth from text three levels deep.
+// The stack guard does that (zusmt::check_stack in r_compat.h, patch rule 18),
+// and the syntax tree's destructor no longer recurses (rule 19). The cap stays
+// as the promise to users -- 10,000 levels on a normal stack -- and as a cheap
+// refusal before anything is parsed.
 constexpr int kMaxNesting = 10000;
 
 // One pass over the text, counting parentheses outside string literals,
@@ -478,9 +484,17 @@ void set_flag_option(opensmt::SMTConfig & config, char const * option, SEXP flag
     }
 }
 
+// The C stack left to this call, from stack_budget() in R (#93): a double,
+// NA where R does not know. Anything else is a bug in the R wrapper, and is
+// treated as unknown rather than trusted.
+double budget_from(SEXP budget) {
+    if (TYPEOF(budget) != REALSXP || Rf_length(budget) != 1) return R_NaN;
+    return REAL(budget)[0];
+}
+
 }  // namespace
 
-extern "C" SEXP C_solver_new(SEXP logic_name, SEXP unsat_cores, SEXP interpolants) {
+extern "C" SEXP C_solver_new(SEXP logic_name, SEXP unsat_cores, SEXP interpolants, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
         if (TYPEOF(logic_name) != STRSXP || Rf_length(logic_name) != 1) {
             throw std::invalid_argument("logic must be a single string");
@@ -491,6 +505,9 @@ extern "C" SEXP C_solver_new(SEXP logic_name, SEXP unsat_cores, SEXP interpolant
         // built it only has to be stored, which cannot fail.
         SEXP xp = PROTECT(R_MakeExternalPtr(nullptr, solver_tag(), R_NilValue));
         R_RegisterCFinalizerEx(xp, finalize_solver, TRUE);
+        // Armed after the allocation, so nothing with a destructor is alive
+        // while it can longjmp.
+        zusmt::StackGuard const stack_guard(budget_from(budget));
 
         std::string const name(CHAR(STRING_ELT(logic_name, 0)));
         check_logic_supported(name);
@@ -528,8 +545,9 @@ extern "C" SEXP C_solver_new(SEXP logic_name, SEXP unsat_cores, SEXP interpolant
 // Asserts a boolean variable, or its negation. Deliberately minimal: this is
 // the boundary, not the API -- Stage 6 designs term building. It exists so the
 // handle can be exercised across several calls.
-extern "C" SEXP C_solver_assert_var(SEXP xp, SEXP name, SEXP negated) {
+extern "C" SEXP C_solver_assert_var(SEXP xp, SEXP name, SEXP negated, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
+        zusmt::StackGuard const stack_guard(budget_from(budget));
         SolverHandle * handle = handle_from(xp);
         if (TYPEOF(name) != STRSXP || Rf_length(name) != 1) {
             throw std::invalid_argument("name must be a single string");
@@ -543,8 +561,9 @@ extern "C" SEXP C_solver_assert_var(SEXP xp, SEXP name, SEXP negated) {
     });
 }
 
-extern "C" SEXP C_solver_check(SEXP xp, SEXP timeout) {
+extern "C" SEXP C_solver_check(SEXP xp, SEXP timeout, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
+        zusmt::StackGuard const stack_guard(budget_from(budget));
         SolverHandle * handle = handle_from(xp);
 
         if (TYPEOF(timeout) != REALSXP || Rf_length(timeout) != 1) {
@@ -659,8 +678,9 @@ extern "C" SEXP C_supported_logics(void) {
 // allowed, not only assertions: the package's job here is to be a faithful
 // front end to the solver's own language rather than a curated subset.
 // Returns what the script printed, which smt_assert() writes to the console.
-extern "C" SEXP C_solver_run(SEXP xp, SEXP text) {
+extern "C" SEXP C_solver_run(SEXP xp, SEXP text, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
+        zusmt::StackGuard const stack_guard(budget_from(budget));
         SolverHandle * handle = handle_from(xp);
         if (TYPEOF(text) != STRSXP || Rf_length(text) != 1) {
             throw std::invalid_argument("SMT-LIB input must be a single string");
@@ -673,8 +693,9 @@ extern "C" SEXP C_solver_run(SEXP xp, SEXP text) {
 // The model, as a named list. Only 0-ary declarations are reported: an
 // uninterpreted function of arity > 0 has no single value to put in a list,
 // and inventing one would be worse than omitting it.
-extern "C" SEXP C_solver_model(SEXP xp) {
+extern "C" SEXP C_solver_model(SEXP xp, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
+        zusmt::StackGuard const stack_guard(budget_from(budget));
         SolverHandle * handle = handle_from(xp);
         opensmt::MainSolver & solver = handle->interp->getMainSolver();
 
@@ -768,8 +789,9 @@ extern "C" SEXP C_solver_model(SEXP xp) {
 // reports the core's actual terms instead. Upstream already supports both --
 // UnsatCoreBuilder branches on :print-cores-full -- so this selects that
 // option rather than reimplementing either behaviour.
-extern "C" SEXP C_solver_unsat_core(SEXP xp, SEXP named_only) {
+extern "C" SEXP C_solver_unsat_core(SEXP xp, SEXP named_only, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
+        zusmt::StackGuard const stack_guard(budget_from(budget));
         SolverHandle * handle = handle_from(xp);
 
         if (TYPEOF(named_only) != LGLSXP || Rf_length(named_only) != 1 ||
@@ -877,8 +899,9 @@ extern "C" SEXP C_solver_unsat_core(SEXP xp, SEXP named_only) {
 // over those indices. Reaching them by name through TermNames is what the
 // (get-interpolants) command does too -- but that one prints its result,
 // which is why this exists.
-extern "C" SEXP C_solver_interpolant(SEXP xp, SEXP names) {
+extern "C" SEXP C_solver_interpolant(SEXP xp, SEXP names, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
+        zusmt::StackGuard const stack_guard(budget_from(budget));
         SolverHandle * handle = handle_from(xp);
 
         if (TYPEOF(names) != STRSXP || Rf_length(names) == 0) {
@@ -933,6 +956,8 @@ extern "C" SEXP C_solver_interpolant(SEXP xp, SEXP names) {
         try {
             std::unique_ptr<opensmt::InterpolationContext> context = solver.getInterpolationContext();
             context->getSingleInterpolant(interpolants, mask);
+        } catch (zusmt::condition_error const &) {
+            throw;  // the stack guard's, say: already classed, and not about support
         } catch (std::exception const & e) {
             throw zusmt::condition_error(
                 "zusmt_unsupported_input",
@@ -960,8 +985,9 @@ extern "C" SEXP C_solver_interpolant(SEXP xp, SEXP names) {
 // resolution exponential time. Here so the tests have a solve long enough to
 // interrupt, and so term building beyond a single variable is exercised
 // before Stage 6 designs it properly.
-extern "C" SEXP C_solver_assert_pigeonhole(SEXP xp, SEXP holes_) {
+extern "C" SEXP C_solver_assert_pigeonhole(SEXP xp, SEXP holes_, SEXP budget) {
     return zusmt::with_firewall([&]() -> SEXP {
+        zusmt::StackGuard const stack_guard(budget_from(budget));
         SolverHandle * handle = handle_from(xp);
         int const holes = Rf_asInteger(holes_);
         if (holes < 1 || holes > 20) {
@@ -992,6 +1018,37 @@ extern "C" SEXP C_solver_assert_pigeonhole(SEXP xp, SEXP holes_) {
             }
         }
         return R_NilValue;
+    });
+}
+
+// The nesting cap, so the tests straddle it without restating it.
+extern "C" SEXP C_max_nesting(void) {
+    return zusmt::with_firewall([]() -> SEXP { return Rf_ScalarInteger(kMaxNesting); });
+}
+
+// Whether this build runs under AddressSanitizer, whose frames are many times
+// the size of a normal build's (#93), so the tests know which answer to expect
+// at the nesting cap. gcc says so with a macro, clang with __has_feature.
+extern "C" SEXP C_address_sanitized(void) {
+    return zusmt::with_firewall([]() -> SEXP {
+        bool on = false;
+#if defined(__SANITIZE_ADDRESS__)
+        on = true;
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+        on = true;
+#  endif
+#endif
+        return Rf_ScalarLogical(on ? TRUE : FALSE);
+    });
+}
+
+// Test hook: the operating system's figure for the stack left at this call,
+// the stack guard's fallback when R does not know (src/stack_os.cc).
+extern "C" SEXP C_os_stack_remaining(void) {
+    return zusmt::with_firewall([]() -> SEXP {
+        return Rf_ScalarReal(static_cast<double>(
+            zusmt::os_stack_remaining(zusmt::detail::frame_address())));
     });
 }
 
