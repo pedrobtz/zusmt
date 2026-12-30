@@ -189,10 +189,16 @@ This is heading for a first CRAN submission, so the `cran-extrachecks` skill app
 ## CI
 
 `.github/workflows/R-CMD-check.yaml` calls the reusable workflows in
-[pedrobtz/r-actions](https://github.com/pedrobtz/r-actions) (pinned `@v1`): four runner legs plus
-three CRAN-like r-devel containers (`clang23`, `ubuntu-clang`, `ubuntu-gcc16`), all `--as-cran`,
-**failing on a WARNING**. A local `devtools::check()` passing is not the bar; the container legs run
-compilers no runner has.
+[pedrobtz/r-actions](https://github.com/pedrobtz/r-actions) (pinned `@v1`) with `profile: auto`:
+a pull request runs one Ubuntu leg and `clang23`; the weekly schedule, a dispatch and `full-ci`
+run four runner legs plus three CRAN-like r-devel containers (`clang23`, `ubuntu-clang`,
+`ubuntu-gcc16`), nold and nosuggests, all `--as-cran`, **failing on a WARNING**. A local
+`devtools::check()` passing is not the bar; the container legs run compilers no runner has.
+
+`.github/workflows/native-checks.yml` runs UBSan, LTO, rchk and gctorture's wide quick step
+(under a 10-minute budget) on a pull request; valgrind, the ASan containers and gctorture at
+step 100 run weekly and on dispatch, with one `gctorture` issue while the schedule is red.
+`coverage.yml` holds a write token, so it pins r-actions by commit SHA.
 
 The workflow sets `_R_CHECK_BASHISMS_=false` because that check WARNs when `checkbashisms` is simply
 missing from the runner. The `configure-scripts` job runs `checkbashisms --posix` and
