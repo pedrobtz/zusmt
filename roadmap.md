@@ -655,7 +655,7 @@ repository’s callers, which is for the maintainer to decide.
 | [S2 — Move](#stage-s2--move) | full | [\#43](https://github.com/pedrobtz/zusmt/issues/43) | [\#50](https://github.com/pedrobtz/zusmt/pull/50) | 2026-12-30 |
 | [S3 — Names](#stage-s3--names) | quick | [\#44](https://github.com/pedrobtz/zusmt/issues/44) | [\#53](https://github.com/pedrobtz/zusmt/pull/53) | 2026-12-30 |
 | [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [\#45](https://github.com/pedrobtz/zusmt/issues/45) | [\#90](https://github.com/pedrobtz/zusmt/pull/90) | 2026-12-30 |
-| [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [\#46](https://github.com/pedrobtz/zusmt/issues/46) |  |  |
+| [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [\#46](https://github.com/pedrobtz/zusmt/issues/46) | [zusat#31](https://github.com/pedrobtz/zusat/pull/31) | 2026-12-30 |
 | [S6 — Vendored layout](#stage-s6--vendored-layout) | quick, then full | [\#47](https://github.com/pedrobtz/zusmt/issues/47) |  |  |
 | [S7 — Review](#stage-s7--review) | full | [\#48](https://github.com/pedrobtz/zusmt/issues/48) |  |  |
 
@@ -775,6 +775,13 @@ releases card closes, pointing at \#41.
 
 Exit: `pedrobtz/zusat` archived; r-universe builds no `zusat`.
 
+Done 2026-12-30: - the readme now points here (zusat#31); -
+`pedrobtz/zusat` is archived; - its entry is gone from `packages.json`
+(pedrobtz/pedrobtz.r-universe.dev#34), after r-universe’s build of this
+package at 1e1472e, with `sat_*`, was green on all 15 configurations; -
+its card is `done`, because its issue (zusat#12) is closed with a
+pointer to \#41.
+
 ### Stage S6 — Vendored layout
 
 **Issue.** [\#47](https://github.com/pedrobtz/zusmt/issues/47). **CI.**
@@ -788,6 +795,16 @@ re-vendored, and the `<tuple>` rule goes if upstream’s include makes it
 match nothing.
 
 Exit: both `verify` scripts pass; the bump’s full run is green.
+
+The layout landed in
+[\#91](https://github.com/pedrobtz/zusmt/pull/91): - Both trees were
+re-vendored at their pinned refs. OpenSMT’s 265 files are byte-identical
+and only renamed. CaDiCaL’s generated header and object list name the
+new paths. - The scripts are `tools/patches/opensmt.sh` and
+`tools/patches/cadical.sh` *(my call on the names)*. -
+`tools/provenance.sh` writes `src/vendor/PROVENANCE`, and both verify
+scripts check it. - `CLAUDE.md` records the exception to the native-code
+rule.
 
 ### Stage S7 — Review
 

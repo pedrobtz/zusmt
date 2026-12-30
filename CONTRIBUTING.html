@@ -41,7 +41,7 @@
 
 <div class="section level2">
 <h2 id="the-bundled-solver">The bundled solver<a class="anchor" aria-label="anchor" href="#the-bundled-solver"></a></h2>
-<p><code>src/opensmt/</code> is <strong>generated</strong>. Do not edit anything under it: <code>tools/vendor/verify</code> and the <code>vendor</code> workflow both check it against <code>tools/vendor/checksums.sha256</code>, and a hand edit is lost at the next version bump anyway.</p>
+<p><code>src/vendor/opensmt/</code> is <strong>generated</strong>. Do not edit anything under it: <code>tools/vendor/verify</code> and the <code>vendor</code> workflow both check it against <code>tools/vendor/checksums.sha256</code>, and a hand edit is lost at the next version bump anyway.</p>
 <p>To change the vendored sources, change the script that produces them.</p>
 <div class="section level3">
 <h3 id="bumping-opensmt">Bumping OpenSMT<a class="anchor" aria-label="anchor" href="#bumping-opensmt"></a></h3>
@@ -56,11 +56,11 @@
 <span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a><span class="co"># 4. Build and test</span></span>
 <span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a><span class="ex">R</span> CMD INSTALL <span class="at">--preclean</span> .</span>
 <span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">'devtools::test()'</span></span></code></pre></div>
-<p><code>tools/vendor.sh</code> deletes and rebuilds the tree, then applies <code>tools/patches.sh</code>, regenerates the object list and records checksums. Re-running it on a clean checkout must leave <code>git status</code> clean.</p>
+<p><code>tools/vendor.sh</code> deletes and rebuilds the tree, then applies <code>tools/patches/opensmt.sh</code>, regenerates the object list and records checksums. Re-running it on a clean checkout must leave <code>git status</code> clean.</p>
 </div>
 <div class="section level3">
 <h3 id="why-the-patches-exist">Why the patches exist<a class="anchor" aria-label="anchor" href="#why-the-patches-exist"></a></h3>
-<p><code>tools/patches.sh</code> rewrites the upstream sources so they can live inside R. Each rule asserts that it changed something, so a bump that moves a call site fails loudly rather than silently leaving one behind. The rules fall into three groups:</p>
+<p><code>tools/patches/opensmt.sh</code> rewrites the upstream sources so they can live inside R. Each rule asserts that it changed something, so a bump that moves a call site fails loudly rather than silently leaving one behind. The rules fall into three groups:</p>
 <ul><li>
 <strong>R hosting</strong> — console output through <code>Rprintf</code> rather than <code>stdout</code>, a self-contained RNG instead of <code>rand()</code>, exceptions instead of <code>exit()</code>. <code>R CMD check</code> inspects the shared object for these symbols and CRAN rejects them.</li>
 <li>

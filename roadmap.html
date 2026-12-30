@@ -453,8 +453,8 @@
 </tr><tr><td><a href="#stage-s5--retire-zusat">S5 — Retire <code>zusat</code></a></td>
 <td>none</td>
 <td><a href="https://github.com/pedrobtz/zusmt/issues/46" class="external-link">#46</a></td>
-<td></td>
-<td></td>
+<td><a href="https://github.com/pedrobtz/zusat/pull/31" class="external-link">zusat#31</a></td>
+<td>2026-12-30</td>
 </tr><tr><td><a href="#stage-s6--vendored-layout">S6 — Vendored layout</a></td>
 <td>quick, then full</td>
 <td><a href="https://github.com/pedrobtz/zusmt/issues/47" class="external-link">#47</a></td>
@@ -507,12 +507,14 @@
 <p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/46" class="external-link">#46</a>. <strong>CI.</strong> none (no pull request here).</p>
 <p><code>zusat</code>’s readme points here, through a pull request to its <code>main</code>. Its r-universe entry is removed once this package’s build with <code>sat_*</code> is green there, and the repository is archived, not deleted. Its First releases card closes, pointing at #41.</p>
 <p>Exit: <code>pedrobtz/zusat</code> archived; r-universe builds no <code>zusat</code>.</p>
+<p>Done 2026-12-30: - the readme now points here (zusat#31); - <code>pedrobtz/zusat</code> is archived; - its entry is gone from <code>packages.json</code> (pedrobtz/pedrobtz.r-universe.dev#34), after r-universe’s build of this package at 1e1472e, with <code>sat_*</code>, was green on all 15 configurations; - its card is <code>done</code>, because its issue (zusat#12) is closed with a pointer to #41.</p>
 </div>
 <div class="section level3">
 <h3 id="stage-s6--vendored-layout">Stage S6 — Vendored layout<a class="anchor" aria-label="anchor" href="#stage-s6--vendored-layout"></a></h3>
 <p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/47" class="external-link">#47</a>. <strong>CI.</strong> <code>quick</code> for the layout, then <code>full</code> for the CaDiCaL bump.</p>
 <p>Both trees go under <code>src/vendor/</code>, with <code>src/vendor/PROVENANCE</code> and the substitution scripts in <code>tools/patches/</code>, as decision 3 says, along with the <code>objects.sh</code> and <code>objects.mk</code> paths, <code>vendor.yml</code>’s <code>vendor-dir</code>s and <code>cleanup</code>. Then CaDiCaL <code>rel-3.1.1</code> (<code>zusat#24</code>, transferred) is re-vendored, and the <code>&lt;tuple&gt;</code> rule goes if upstream’s include makes it match nothing.</p>
 <p>Exit: both <code>verify</code> scripts pass; the bump’s full run is green.</p>
+<p>The layout landed in <a href="https://github.com/pedrobtz/zusmt/pull/91" class="external-link">#91</a>: - Both trees were re-vendored at their pinned refs. OpenSMT’s 265 files are byte-identical and only renamed. CaDiCaL’s generated header and object list name the new paths. - The scripts are <code>tools/patches/opensmt.sh</code> and <code>tools/patches/cadical.sh</code> <em>(my call on the names)</em>. - <code>tools/provenance.sh</code> writes <code>src/vendor/PROVENANCE</code>, and both verify scripts check it. - <code>CLAUDE.md</code> records the exception to the native-code rule.</p>
 </div>
 <div class="section level3">
 <h3 id="stage-s7--review">Stage S7 — Review<a class="anchor" aria-label="anchor" href="#stage-s7--review"></a></h3>

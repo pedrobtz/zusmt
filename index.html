@@ -148,8 +148,8 @@
 <div class="section level2">
 <h2 id="what-is-bundled">What is bundled<a class="anchor" aria-label="anchor" href="#what-is-bundled"></a>
 </h2>
-<p>OpenSMT v2.9.2, under <code>src/opensmt/</code>, imported by <code>tools/vendor.sh</code> and recorded in <code>tools/vendor/manifest.tsv</code>. Both zusmt and OpenSMT are MIT licensed; see <code>LICENSE.note</code> for the bundled copyright notices. The vendored sources carry a small set of patches, applied mechanically by <code>tools/patches.sh</code>, so that the solver writes to R’s console rather than to stdout, raises exceptions instead of calling <code>exit()</code>, and stops when you interrupt it.</p>
-<p>CaDiCaL 3.0.1, under <code>src/cadical/</code>, imported by <code>tools/vendor-cadical.sh</code> and recorded in <code>tools/vendor/cadical/</code>. CaDiCaL is MIT licensed too (<code>inst/CADICAL_LICENSE</code>), and is rewritten mechanically by <code>tools/vendor/cadical/patch-for-r.sh</code> in the same way: output to R’s console, fatal paths to R errors, and no fork or exec.</p>
+<p>OpenSMT v2.9.2, under <code>src/vendor/opensmt/</code>, imported by <code>tools/vendor.sh</code> and recorded in <code>tools/vendor/manifest.tsv</code>. Both zusmt and OpenSMT are MIT licensed; see <code>LICENSE.note</code> for the bundled copyright notices. The vendored sources carry a small set of patches, applied mechanically by <code>tools/patches/opensmt.sh</code>, so that the solver writes to R’s console rather than to stdout, raises exceptions instead of calling <code>exit()</code>, and stops when you interrupt it.</p>
+<p>CaDiCaL 3.0.1, under <code>src/vendor/cadical/</code>, imported by <code>tools/vendor-cadical.sh</code> and recorded in <code>tools/vendor/cadical/</code>. CaDiCaL is MIT licensed too (<code>inst/CADICAL_LICENSE</code>), and is rewritten mechanically by <code>tools/patches/cadical.sh</code> in the same way: output to R’s console, fatal paths to R errors, and no fork or exec.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">
