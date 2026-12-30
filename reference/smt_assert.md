@@ -55,8 +55,11 @@ one:
   logic can decide – a non-difference constraint under `QF_IDL` or
   `QF_RDL`. The assertion is not added.
 
-- `zusmt_input_too_deep`: the text nests more than 10,000 levels of
-  parentheses, which would overflow the C stack. Nothing has run.
+- `zusmt_input_too_deep`: the input nests deeper than the solver can
+  take: 10,000 levels of parentheses, or fewer where the C stack is
+  small. Text past 10,000 levels is refused before anything runs. Below
+  that, a command whose terms need more C stack than is left fails with
+  the same class, and the commands before it have taken effect.
 
 ## Differences from SMT-LIB
 

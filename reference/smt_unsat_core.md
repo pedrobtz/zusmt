@@ -37,6 +37,10 @@ names when `named_only = TRUE`. If any assertion in the core was named,
 the names come back as the vector's
 [`names()`](https://rdrr.io/r/base/names.html).
 
+A term built deep through `define-fun`, deeper than the C stack can
+print, is refused with an error of class `zusmt_input_too_deep`;
+`named_only = TRUE` still works for it.
+
 ## Details
 
 Requires a solver created with `smt_solver(unsat_cores = TRUE)`: whether

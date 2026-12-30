@@ -57,6 +57,19 @@
   record a DRAT or LRAT proof of unsatisfiability, checkable by external
   tools such as `drat-trim`.
 
+### Bug fixes
+
+- Deep input no longer crashes R by overflowing the C stack
+  ([\#93](https://github.com/pedrobtz/zusmt/issues/93)). The solver
+  takes 10,000 levels of nesting, or fewer where the C stack is small,
+  and past that
+  [`smt_assert()`](https://pedrobtz.github.io/zusmt/reference/smt_assert.md),
+  [`smt_unsat_core()`](https://pedrobtz.github.io/zusmt/reference/smt_unsat_core.md)
+  and the other `smt_*()` functions raise an error of class
+  `zusmt_input_too_deep` instead, leaving the solver usable. This covers
+  terms that only become deep through `define-fun`: printing the unsat
+  core of a 20,000-long chain crashed even on a normal build.
+
 ## zusmt 0.1.0
 
 - First release. Problems are written in ‘SMT-LIB’ text; a term-building
