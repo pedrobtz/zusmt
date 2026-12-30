@@ -1,4 +1,4 @@
-# Is the bundled OpenSMT stale?
+# Is a bundled solver stale? OpenSMT and CaDiCaL (from zusat), one job each.
 #
 # vendor.yml guards against drift -- someone editing the bundled library.
 # This guards against staleness: sitting on v2.9.2 while upstream ships a fix
@@ -22,3 +22,15 @@ jobs:
     with:
       upstream-repo: usi-verification-and-security/opensmt
       current-version: sed -n 's/^OPENSMT_VERSION=//p' tools/vendor.sh
+
+  # zusat#24's hidden marker (r-actions:vendor-upstream:arminbiere/cadical)
+  # survives the issue's transfer here, so this job finds that issue rather
+  # than opening a second one.
+  cadical:
+    uses: pedrobtz/r-actions/.github/workflows/vendor-upstream.yml@v1
+    permissions:
+      contents: read
+      issues: write
+    with:
+      upstream-repo: arminbiere/cadical
+      current-version: "sed -n 's/^version: //p' tools/vendor/cadical/VENDORED"

@@ -40,8 +40,46 @@ jobs:
       # error_on = "warning" that is a red leg saying nothing about this
       # package. The `configure-scripts` job below runs checkbashisms itself,
       # on a machine that has it, so nothing is lost by turning it off here.
+      #
+      # MAKEFLAGS=-j4: the package compiles two bundled solvers, about 180
+      # translation units, and the build is most of every job. GitHub's Linux
+      # and Windows runners have four cores. This changes only CI; CRAN builds
+      # with its own settings and the package sets nothing.
       env: |
         _R_CHECK_BASHISMS_=false
+        MAKEFLAGS=-j4
+
+      # From zusat, for CaDiCaL. The first two lines are the workflow's own
+      # default, repeated because setting this input replaces it rather than
+      # adding to it.
+      #
+      # The third exists for ubuntu-clang. libstdc++ 12 implements
+      # std::stable_sort and std::stable_partition -- which CaDiCaL calls in
+      # about ten places -- over its own std::get_temporary_buffer, which
+      # C++17 deprecated, and unlike later versions it does not silence the
+      # resulting diagnostic inside its own header. clang therefore reports a
+      # deprecation from within libstdc++ and R CMD check escalates it to
+      # "Found the following significant warnings". The defect is the image's:
+      # clang23 builds against libc++ and gcc16 ships a newer libstdc++, and
+      # both are clean, as is CRAN's debian-clang.
+      #
+      # libstdc++ guards the attribute on __DEPRECATED, which the compiler
+      # predefines in C++ mode, so undefining it empties the macro. Be clear
+      # about what this is: suppression by another route. It silences every
+      # libstdc++ deprecation for C++ in the container job, not just this one.
+      # It is here rather than in src/Makevars.in because the package cannot
+      # do it at all -- PKG_CXXFLAGS = -Wno-deprecated-declarations fails
+      # "checking compilation flags used", which rejects flags that suppress
+      # warnings, and so does the same flag set from here. -U__DEPRECATED
+      # passes that check where -Wno-* does not.
+      #
+      # It must be CXX20FLAGS, not CXXFLAGS: src/Makevars.in sets
+      # CXX_STD = CXX20, and R then compiles through the per-standard
+      # variable, so appending to CXXFLAGS is silently ignored.
+      container-makevars: |
+        CC += -std=gnu23
+        CFLAGS += -pedantic
+        CXX20FLAGS += -U__DEPRECATED
 
   # What the disabled check above would have done, done properly: the real
   # checkbashisms, plus shellcheck in POSIX mode, against every shell script
