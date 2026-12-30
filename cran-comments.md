@@ -74,6 +74,19 @@ Each patch is a rule that asserts it changed something, so that a future
 version of OpenSMT in which a call site has moved fails the re-import rather
 than silently leaving the old behaviour in place.
 
+`src/cadical/` contains the CaDiCaL SAT solver 3.0.1 (commit `c607304`), by
+Armin Biere and colleagues, from the former `zusat` package, which joined this
+one in 0.2.0. It is MIT licensed. Its licence is in `inst/CADICAL_LICENSE` and
+`LICENSE.note`, its six copyright holders are credited in `Authors@R`, and
+`inst/COPYRIGHTS` records both bundled trees. It is bundled because there is no
+CaDiCaL system package on the platforms CRAN builds for. `tools/vendor-cadical.sh`
+imports it, and `tools/vendor/cadical/patch-for-r.sh` rewrites it in the same
+spirit as OpenSMT's patches: console output to `Rprintf`/`REprintf`,
+`abort()`/`exit()` to `Rf_error`, the fork/exec compressed-file code compiled
+out, and the `#include <tuple>` that `vivify.cpp` relies on at C++20 added.
+The two solvers share one shared object with hidden visibility, which exports
+only `R_init_zusmt`.
+
 ## Method references
 
 The bundled solver is described in the reference given in `Description`. There

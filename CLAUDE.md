@@ -154,8 +154,7 @@ the guard depends on. A PR that changes a file under `src/opensmt/` without chan
 solver, CaDiCaL, in the same shared object as OpenSMT. They are deliberately **not** a mode of
 `smt_solver()`: the two take different inputs (DIMACS integer literals against SMT-LIB text), return
 different results, and have different extras (enumeration, cardinality and DRAT or LRAT proofs
-against interpolants and theories). Do not merge them behind one handle. Until Stage S2 merges, the
-files named below are in `pedrobtz/zusat`.
+against interpolants and theories). Do not merge them behind one handle.
 
 Layout: `R/sat-*.R`, `tests/testthat/test-sat-*.R` and `helper-sat-*.R`, `src/zusat.c`,
 `src/zusat.h`, `src/zusat_options.cpp`, and the vendored tree in `src/cadical/` (Stage S6 moves it
@@ -238,10 +237,13 @@ per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD
 `src/cadical/objects.mk` (an explicit list, since R CMD check flags `$(wildcard)`), and records
 `VENDORED`, `manifest.tsv` and `checksums.sha256` under `tools/vendor/cadical/`. The patch script is
 a set of substitutions, as OpenSMT's `tools/patches.sh` is. It reroutes CaDiCaL's stdio writes to
-`Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, and compiles out
-the pipe paths. Its closing guard asserts the end state, so a rule that stops matching fails the
-re-vendor. It is not "vendored unmodified", and `inst/COPYRIGHTS` says so. A second run on a clean
-checkout must leave `git status` clean.
+`Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, compiles out the
+pipe paths, and adds two fixes upstream made in `rel-3.1.1`: `#include <tuple>` in `vivify.cpp`, and
+the two `Flags` bits its constructor leaves unset, which valgrind reports on every clause
+(zusat#30). Each of those two rules refuses to run once upstream has its fix. Its closing guard
+asserts the end state, so a rule that stops matching fails the re-vendor. It is not "vendored
+unmodified", and `inst/COPYRIGHTS` says so. A second run on a clean checkout must leave `git status`
+clean.
 
 **Two things that bite users.** `"unknown"` is not a weaker `"unsat"`: the solver stopped inside a
 `sat_limit()` without deciding. And enumeration stops at `limit`, so a truncated result looks
@@ -310,7 +312,10 @@ exception is allowed, decided by the maintainer on 2026-12-30: if `ubsan (gcc)` 
 minutes after the parallel build and r-actions v1.59.0, it leaves pull requests and runs on the
 schedule, on dispatch and on the release dispatch only, while `ubsan (clang)` stays on every pull
 request. A release then needs a green dispatched run with the gcc leg, as for gctorture at step 100.
-Stage S2 measures it and records here whether the exception applies.
+The exception applies: on the move's pull request (zusmt#50) `ubsan (gcc)` took 12.9 minutes with
+`-j4` and v1.59.0, so `native-checks.yml` sets `ubsan-compilers` to `["clang"]` on a pull request
+and to both on the schedule and a dispatch. The ASan containers install the package before `env`
+applies, so their caller also sets `MAKEFLAGS` through `pre-install`.
 `coverage.yml` holds a write token, so it pins r-actions by commit SHA.
 
 The workflow sets `_R_CHECK_BASHISMS_=false` because that check WARNs when `checkbashisms` is simply

@@ -60,6 +60,21 @@ jobs:
       # reproduces under plain -fsanitize=undefined still fails this job, and
       # the ubsan leg above runs that set unmodified.
       gcc-ubsan-flags: -fno-sanitize=bounds-strict
+      # Two bundled solvers make the build most of the job; the runners have
+      # four cores. CI only: CRAN builds with its own settings.
+      env: |
+        MAKEFLAGS=-j4
+      # `env` reaches the check step only, and the ASan containers install
+      # the package before it, on one core: 10 and 13 minutes on the move's
+      # first run (zusmt#50), past the pull-request budget. pre-install runs
+      # first in every leg, so MAKEFLAGS set here reaches that install too.
+      pre-install: echo "MAKEFLAGS=-j4" >> "$GITHUB_ENV"
+      # ubsan (gcc) took 12.9 minutes on the move's pull request with -j4 and
+      # r-actions v1.59.0, over the 10-minute budget; its tests alone run
+      # about 6.5 minutes under UBSan. So a pull request runs the clang leg
+      # only, and the schedule and a dispatch run both, as zukomp#235 moved
+      # its gcc legs. A release needs a green dispatched run (CLAUDE.md, CI).
+      ubsan-compilers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["clang", "gcc"]' || '["clang"]' }}
 
   valgrind:
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
@@ -69,12 +84,15 @@ jobs:
       profile: auto
       # The suite solves a pigeonhole instance, and valgrind is ~20-50x.
       timeout-minutes: 90
+      env: |
+        MAKEFLAGS=-j4
 
   lto:
     uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
 
   # A pull request runs the wide quick step under a 10-minute budget, past
-  # which the check fails red; the schedule and a dispatch run step 100 with
+  # which the check fails red. It holds both halves: zusat's own caller ran
+  # step 100 on every pull request, which this pattern replaces; the schedule and a dispatch run step 100 with
   # no budget, as in r-actions' examples/gctorture.yml. Dispatch it on the
   # branch with `gh workflow run native-checks.yml --ref <branch>` before a
   # release or a PROTECT or finalizer change.
@@ -86,6 +104,8 @@ jobs:
       # treats 0 as false.
       test-timeout-minutes: ${{ (github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') && 10 || 0 }}
       timeout-minutes: 240
+      env: |
+        MAKEFLAGS=-j4
 
   # A scheduled failure otherwise notifies only whoever last edited the cron
   # line. This keeps one open issue, labelled gctorture, while the scheduled

@@ -21,11 +21,15 @@ name: coverage
 
 jobs:
   coverage:
-    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@9eb3e7a9ba03dfcccd1d4cdb0dcc2519221d3825 # v1.58.0
+    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@2bb2b03fc9b802dd4f1664bcfb45832930ec8180 # v1.59.0
     permissions:
       contents: write
     with:
       native: true
+      # Two bundled solvers make the build most of the job; the runners have
+      # four cores. The env input exists since v1.59.0 (r-actions#75).
+      env: |
+        MAKEFLAGS=-j4
       # No native-run override. There used to be one -- `cd tests && Rscript
       # testthat.R` -- because the upstream exercise loop ran `Rscript
       # tests/*.R` from the repository root, where test_check()'s relative

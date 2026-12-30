@@ -1,4 +1,5 @@
-# Guards the bundled OpenSMT sources under src/opensmt/.
+# Guards the bundled sources: OpenSMT under src/opensmt/, and CaDiCaL (from
+# zusat) under src/cadical/, one job each.
 #
 # Two different failures: tools/vendor/verify catches a hand-edited file in
 # the working tree, and the workflow's PR half catches a file changed without
@@ -22,3 +23,16 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
     with:
       vendor-dir: src/opensmt
+
+  cadical:
+    uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
+    with:
+      vendor-dir: src/cadical
+      verify: tools/vendor/cadical/verify
+      # A change to a patch rule re-vendors the same upstream ref, so it
+      # changes the tree and the checksums but not the manifest; r-actions'
+      # `|` alternatives exist for this. A hand edit still fails: it changes
+      # neither the manifest nor the patch script.
+      must-update: |
+        tools/vendor/cadical/manifest.tsv | tools/vendor/cadical/patch-for-r.sh
+        tools/vendor/cadical/checksums.sha256

@@ -475,15 +475,18 @@ estimates are measured again in Stage S2, which records what it found here.
 <!-- markdownlint-disable MD013 -->
 | Pull-request job | `zusmt` today | `zusat` today | Merged, as is (estimate) | Merged, `-j4` and r-actions v1.59 (estimate) | Merged, measured (S2) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `R-CMD-check / ubuntu-latest (release)` | 8.7 | 3.7 | 11.5 | 6 | |
-| `R-CMD-check / clang23` | 9.8 | 4.6 | 12 | 7 to 8 | |
-| `sanitizers / ubsan (gcc)` | 19.8 | — | 26 | 11 to 12 | |
-| `sanitizers / ubsan (clang)` | 11.8 | — | 15.5 | 7 | |
-| `lto / lto` | 6.7 | — | 9.5 | 9.5 (no `env` input) | |
-| `rchk / rchk` | 5.5 | 4.2 | 8.5 | 8.5 (no `env` input) | |
-| `gctorture / gctorture` (quick) | 2.8 | 9.3 (step 100) | 5 | 5 | |
-| `coverage / native` | 3.9 | — | 5.5 | 5.5 | |
-| `R-CMD-check / windows-latest` (`full-ci`) | 10.5 | 4.3 | 13.5 | 7 | |
+| `R-CMD-check / ubuntu-latest (release)` | 8.7 | 3.7 | 11.5 | 6 | 5.0 |
+| `R-CMD-check / clang23` | 9.8 | 4.6 | 12 | 7 to 8 | 7.4 |
+| `sanitizers / ubsan (gcc)` | 19.8 | — | 26 | 11 to 12 | 12.9: decision 4 applies |
+| `sanitizers / ubsan (clang)` | 11.8 | — | 15.5 | 7 | 5.7 |
+| `lto / lto` | 6.7 | — | 9.5 | 9.5 (no `env` input) | 11.2 |
+| `rchk / rchk` | 5.5 | 4.2 | 8.5 | 8.5 (no `env` input) | 14.2 |
+| `gctorture / gctorture` (quick) | 2.8 | 9.3 (step 100) | 5 | 5 | 2.8 (failed at `test-abi.R`) |
+| `coverage / native` | 3.9 | — | 5.5 | 5.5 | 5.8 |
+| `R-CMD-check / windows-latest` (`full-ci`) | 10.5 | 4.3 | 13.5 | 7 | 10.3 |
+| `sanitizers / asan (gcc-asan)` (`full-ci`) | 18.1 | — | — | — | 15.1: stopped, install 13 on one core |
+| `sanitizers / asan (clang-asan)` (`full-ci`) | 11.2 | — | — | — | 15.1: stopped, install 10 on one core |
+| `valgrind / valgrind` (`full-ci`) | 8.8 | — | — | — | 13.8 |
 <!-- markdownlint-enable MD013 -->
 
 The levers, in order: `MAKEFLAGS=-j4` through the `env` input of `r-cmd-check.yml`,
@@ -491,13 +494,20 @@ The levers, in order: `MAKEFLAGS=-j4` through the `env` input of `r-cmd-check.ym
 UBSan build and pull-request budgets; and only then decision 4. `lto.yml` and `rchk.yml` have no
 `env` input yet (r-actions#179).
 
+Measured on the move's first run, zusmt#50 (native-checks run 52769449547, R-CMD-check run
+52769449577). "Today" for the ASan and valgrind rows is the dispatch on `main` just before it
+(run 52765505335), which has no pull-request budget. The ASan containers install the package
+before `env` applies, so they built on one core; their caller now sets `MAKEFLAGS` through
+`pre-install`. `lto`, `rchk`, valgrind and Windows are over 10 minutes with no lever left in this
+repository's callers, which is for the maintainer to decide.
+
 **Stages.**
 
 <!-- markdownlint-disable MD013 -->
 | Stage | CI | Issue | Pull request | Done |
 | --- | --- | --- | --- | --- |
 | [S1 — Design](#stage-s1--design) | quick | [#42](https://github.com/pedrobtz/zusmt/issues/42) | [#49](https://github.com/pedrobtz/zusmt/pull/49) | 2026-12-30 |
-| [S2 — Move](#stage-s2--move) | full | [#43](https://github.com/pedrobtz/zusmt/issues/43) | | |
+| [S2 — Move](#stage-s2--move) | full | [#43](https://github.com/pedrobtz/zusmt/issues/43) | [#50](https://github.com/pedrobtz/zusmt/pull/50) | |
 | [S3 — Names](#stage-s3--names) | quick | [#44](https://github.com/pedrobtz/zusmt/issues/44) | | |
 | [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [#45](https://github.com/pedrobtz/zusmt/issues/45) | | |
 | [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [#46](https://github.com/pedrobtz/zusmt/issues/46) | | |
@@ -527,6 +537,12 @@ placeholder only `configure.win` fills), `DESCRIPTION`, `NEWS.md`, `inst/COPYRIG
 `LICENSE.note`, `.Rbuildignore`, `_pkgdown.yml`, `inst/WORDLIST` and the workflows. CaDiCaL's
 vendoring files move to `tools/vendor/cadical/`. No change in behaviour: the tests change only
 `zusat` to `zusmt` in `library()`, `zusat::`, `package =` and `asNamespace()`.
+
+**Pre-flight (design decision 11), 2026-12-30.** UBSan (clang and gcc), ASan (clang and gcc) and LTO
+were green on `zusat` as it was. Valgrind found 45,531 uninitialised reads in
+`External::internalize`: CaDiCaL 3.0.1's `Flags ()` leaves two bits unset, one beside `status`. That
+was fixed on `zusat`'s `main` before the move by a patch rule (zusat#30, valgrind then clean), and
+the move brings it. The `<tuple>` rule sits beside it in the same script.
 
 New tests: a handle of each kind refused by the other's functions, and `test-abi.R`, which asserts
 that the shared object exports only `R_init_zusmt`.
