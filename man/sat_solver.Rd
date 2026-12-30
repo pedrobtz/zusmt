@@ -11,7 +11,7 @@ sat_solver(formula = NULL)
 \code{\link[=sat_add]{sat_add()}}. Equivalent to creating an empty solver and adding them.}
 }
 \value{
-An object of class \code{zusat_solver}.
+An object of class \code{zusmt_sat_solver}.
 }
 \description{
 Creates an incremental SAT solver backed by a bundled copy of CaDiCaL. The

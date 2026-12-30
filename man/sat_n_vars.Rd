@@ -10,7 +10,7 @@ sat_n_vars(solver)
 sat_n_clauses(solver)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 }
 \value{
 A single number.

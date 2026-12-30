@@ -33,7 +33,7 @@ test_that("the vendored corpus is present and self-consistent", {
   expect_setequal(shipped, expected$name)
 })
 
-test_that("zusat agrees with CaDiCaL on every corpus instance", {
+test_that("sat_solve() agrees with CaDiCaL on every corpus instance", {
   expected <- read_expectations()
   skip_if(is.null(expected), "corpus not installed")
 

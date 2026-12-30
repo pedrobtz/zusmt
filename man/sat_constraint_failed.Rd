@@ -7,7 +7,7 @@
 sat_constraint_failed(solver)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 }
 \value{
 A single logical.

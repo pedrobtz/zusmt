@@ -2,18 +2,18 @@
 % Please edit documentation in R/sat-solver.R
 \name{sat_solve}
 \alias{sat_solve}
-\alias{sat_solve.zusat_solver}
+\alias{sat_solve.zusmt_sat_solver}
 \alias{sat_solve.default}
 \title{Solve a formula}
 \usage{
 sat_solve(x, assumptions = integer(), ...)
 
-\method{sat_solve}{zusat_solver}(x, assumptions = integer(), ...)
+\method{sat_solve}{zusmt_sat_solver}(x, assumptions = integer(), ...)
 
 \method{sat_solve}{default}(x, assumptions = integer(), ...)
 }
 \arguments{
-\item{x}{A list of clauses, or a \code{zusat_solver}.}
+\item{x}{A list of clauses, or a \code{zusmt_sat_solver}.}
 
 \item{assumptions}{Numeric vector of literals assumed true for this call
 only. Assumptions are never retained between calls. When the result is
@@ -22,7 +22,7 @@ unsatisfiable, \code{\link[=sat_failed]{sat_failed()}} reports which of them the
 \item{...}{Passed to methods.}
 }
 \value{
-A \link{zusat_solution}.
+A \link{zusmt_sat_solution}.
 }
 \description{
 Solves either a formula given directly, or the current state of a solver.

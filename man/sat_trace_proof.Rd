@@ -7,7 +7,7 @@
 sat_trace_proof(solver, path, format = c("drat", "lrat"), binary = FALSE)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver} with no clauses added yet.}
+\item{solver}{A \code{zusmt_sat_solver} with no clauses added yet.}
 
 \item{path}{File to write the proof to. Overwritten if it exists.}
 
@@ -23,7 +23,7 @@ readable and not accepted by every checker; the default writes text.}
 When a solver reports \code{"unsat"} you are taking its word for it. A proof
 makes the claim checkable: CaDiCaL writes every step of the derivation to
 a file, and an independent checker can verify that the empty clause really
-does follow from your formula. Nothing about zusat, CaDiCaL or this
+does follow from your formula. Nothing about zusmt, CaDiCaL or this
 binding has to be trusted for that check to be meaningful.
 }
 \details{

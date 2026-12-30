@@ -102,7 +102,7 @@ test_that("limit must be a single non-negative number", {
 
 test_that("solutions print with a status line", {
   sols <- sat_solutions(list(c(1, 2)))
-  expect_output(print(sols), "zusat_solutions")
+  expect_output(print(sols), "zusmt_sat_solutions")
   expect_output(print(sols), "3 solutions")
 })
 

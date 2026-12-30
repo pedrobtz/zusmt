@@ -7,7 +7,7 @@
 sat_add(solver, x)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver} from \code{\link[=sat_solver]{sat_solver()}}.}
+\item{solver}{A \code{zusmt_sat_solver} from \code{\link[=sat_solver]{sat_solver()}}.}
 
 \item{x}{Either one clause, as a numeric vector of non-zero literals, or
 several, as a list of such vectors. An empty vector such as \code{integer()}

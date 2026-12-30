@@ -96,9 +96,9 @@ as_clauses <- function(x, arg = "clauses") {
 }
 
 # The formula entry points share this. is.list() is TRUE for a data frame,
-# so an accidental data frame -- or a zusat_solution, which is one -- would
+# so an accidental data frame -- or a zusmt_sat_solution, which is one -- would
 # otherwise be read column by column as clauses.
-check_formula <- function(x, what = "a list of clauses or a zusat_solver") {
+check_formula <- function(x, what = "a list of clauses or a zusmt_sat_solver") {
   if (is.data.frame(x) || !is.list(x)) {
     stop(sprintf("`x` must be %s", what), call. = FALSE)
   }
@@ -191,7 +191,7 @@ as_variables <- function(x, arg = "vars") {
 #'
 #' @param formula Optional list of clauses to seed the solver with, as in
 #'   [sat_add()]. Equivalent to creating an empty solver and adding them.
-#' @return An object of class `zusat_solver`.
+#' @return An object of class `zusmt_sat_solver`.
 #' @seealso [sat_add()] to add clauses, [sat_solve()] to solve.
 #' @export
 #' @examples
@@ -210,8 +210,8 @@ sat_solver <- function(formula = NULL) {
 }
 
 #' @export
-print.zusat_solver <- function(x, ...) {
-  cat(sprintf("<zusat_solver> %s\n", sat_signature()))
+print.zusmt_sat_solver <- function(x, ...) {
+  cat(sprintf("<zusmt_sat_solver> %s\n", sat_signature()))
   cat(sprintf("  variables:      %d\n", sat_n_vars(x)))
   cat(sprintf("  active clauses: %s\n", format(sat_n_clauses(x))))
   invisible(x)
@@ -226,7 +226,7 @@ print.zusat_solver <- function(x, ...) {
 #' Every clause is checked before any is added, so an error part-way through
 #' a list leaves the solver as it was.
 #'
-#' @param solver A `zusat_solver` from [sat_solver()].
+#' @param solver A `zusmt_sat_solver` from [sat_solver()].
 #' @param x Either one clause, as a numeric vector of non-zero literals, or
 #'   several, as a list of such vectors. An empty vector such as `integer()`
 #'   is the empty clause, which makes the formula unsatisfiable. `NULL` is
@@ -261,12 +261,12 @@ sat_add <- function(solver, x) {
 #' Long solves respond to Ctrl-C. The solver stops at its next safe point and
 #' raises a catchable error; a solver handle stays usable afterwards.
 #'
-#' @param x A list of clauses, or a `zusat_solver`.
+#' @param x A list of clauses, or a `zusmt_sat_solver`.
 #' @param assumptions Numeric vector of literals assumed true for this call
 #'   only. Assumptions are never retained between calls. When the result is
 #'   unsatisfiable, [sat_failed()] reports which of them the solver used.
 #' @param ... Passed to methods.
-#' @return A [zusat_solution].
+#' @return A [zusmt_sat_solution].
 #' @seealso [sat_status()] to read the outcome, [sat_solutions()] to
 #'   enumerate more than one model.
 #' @export
@@ -283,7 +283,7 @@ sat_solve <- function(x, assumptions = integer(), ...) {
 
 #' @rdname sat_solve
 #' @export
-sat_solve.zusat_solver <- function(x, assumptions = integer(), ...) {
+sat_solve.zusmt_sat_solver <- function(x, assumptions = integer(), ...) {
   assumptions <- as_literals(assumptions, "assumptions")
   check_not_aux(x, assumptions, "assumptions")
   started <- proc.time()[["elapsed"]]
@@ -313,7 +313,7 @@ sat_solve.default <- function(x, assumptions = integer(), ...) {
 #' CaDiCaL does not expose clause-level cores, so unlike some solvers there
 #' is no way to ask which of the original clauses are jointly contradictory.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @param assumptions The same literals passed to [sat_solve()].
 #' @return A logical vector marking the assumptions that were used.
 #' @export
@@ -331,7 +331,7 @@ sat_failed <- function(solver, assumptions) {
 #' for when only a few variables matter or the allocation shows up in a
 #' profile. Meaningful only directly after a solve returned `"sat"`.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @param vars Numeric vector of variable indices. Defaults to every variable
 #'   the solver knows about.
 #' The model is invalidated by anything that changes the formula or the next
@@ -365,7 +365,7 @@ sat_value <- function(solver, vars = seq_len(sat_n_vars(solver))) {
 #' If you need the number of clauses you supplied, count them yourself --
 #' the solver does not keep that figure.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @return A single number.
 #' @export
 #' @examples
@@ -391,7 +391,7 @@ sat_n_clauses <- function(solver) {
 #' Each option has a range, and a value outside it is an error. CaDiCaL itself
 #' would clamp it to the nearest bound without saying so.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @param name A single option name.
 #' @param value A whole number to set, within the option's range. When
 #'   missing, the current value is returned instead.

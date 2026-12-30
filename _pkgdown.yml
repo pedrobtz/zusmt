@@ -40,8 +40,8 @@ reference:
   - sat_assignment
   - sat_value
   - sat_n_solutions
-  - zusat_solution
-  - zusat_solutions
+  - zusmt_sat_solution
+  - zusmt_sat_solutions
 
 - title: Cardinality constraints
   desc: >

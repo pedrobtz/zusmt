@@ -3,7 +3,7 @@
 #' When a solver reports `"unsat"` you are taking its word for it. A proof
 #' makes the claim checkable: CaDiCaL writes every step of the derivation to
 #' a file, and an independent checker can verify that the empty clause really
-#' does follow from your formula. Nothing about zusat, CaDiCaL or this
+#' does follow from your formula. Nothing about zusmt, CaDiCaL or this
 #' binding has to be trusted for that check to be meaningful.
 #'
 #' A satisfiable formula needs no proof, because the model is the evidence --
@@ -76,7 +76,7 @@
 #' If tracing cannot start, for instance because `path` cannot be opened,
 #' the `binary` and `lrat` options are restored to their previous values.
 #'
-#' @param solver A `zusat_solver` with no clauses added yet.
+#' @param solver A `zusmt_sat_solver` with no clauses added yet.
 #' @param path File to write the proof to. Overwritten if it exists.
 #' @param format `"drat"` or `"lrat"`.
 #' @param binary Write the binary encoding of the format. Smaller, but not
@@ -151,7 +151,7 @@ sat_trace_proof <- function(
 #' Flushes and closes the proof file. The proof is incomplete until this
 #' returns, so do not read the file before calling it.
 #'
-#' @param solver A `zusat_solver` that is tracing a proof.
+#' @param solver A `zusmt_sat_solver` that is tracing a proof.
 #' @return `solver`, invisibly.
 #' @seealso [sat_trace_proof()]
 #' @export
@@ -169,7 +169,7 @@ sat_close_proof <- function(solver) {
 
 #' Is this solver recording a proof?
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @return A single logical.
 #' @export
 #' @examples
@@ -194,7 +194,7 @@ sat_is_tracing <- function(solver) {
 #' It needs a finished solve -- `"sat"`, `"unsat"` or `"unknown"` -- with no
 #' clause or constraint added since; otherwise it is an error.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @return `solver`, invisibly.
 #' @export
 #' @examples

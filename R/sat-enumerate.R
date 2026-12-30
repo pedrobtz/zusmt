@@ -17,7 +17,7 @@
 #' `pycosat` nor `PySAT` projects by default, and it is the difference
 #' between a handful of answers and an intractable number of them.
 #'
-#' @param x A list of clauses, or a `zusat_solver`.
+#' @param x A list of clauses, or a `zusmt_sat_solver`.
 #' @param limit Maximum number of solutions. Defaults to 1000 rather than
 #'   `Inf`: the count is usually exponential, and an accidental unbounded
 #'   enumeration is a hang rather than an error. Pass `Inf` deliberately.
@@ -31,7 +31,7 @@
 #'   [sat_constrain()] would cover only the first solve, so enumerating while
 #'   one is pending is an error.
 #' @param ... Passed to methods.
-#' @return A [zusat_solutions] object: a data frame with one row per variable
+#' @return A [zusmt_sat_solutions] object: a data frame with one row per variable
 #'   per solution, with columns `solution`, `variable` and `value`. Use
 #'   [sat_complete()] to tell an exhausted enumeration from one that stopped
 #'   at `limit` or whose search gave up.
@@ -79,12 +79,12 @@ sat_solutions.default <- function(
 #' @rdname sat_solutions
 #' @section Enumerating from a solver:
 #'
-#' Blocking clauses are permanent, so enumerating from a `zusat_solver`
+#' Blocking clauses are permanent, so enumerating from a `zusmt_sat_solver`
 #' modifies it: afterwards it holds the original formula plus a clause ruling
 #' out every model found. That is occasionally what you want and usually not,
 #' so pass the formula instead when the solver is still needed.
 #' @export
-sat_solutions.zusat_solver <- function(
+sat_solutions.zusmt_sat_solver <- function(
   x,
   limit = 1000,
   vars = NULL,
@@ -188,7 +188,7 @@ sat_solutions.zusat_solver <- function(
 
 #' The result of an enumeration
 #'
-#' `sat_solutions()` returns an object of class `zusat_solutions`. It is a
+#' `sat_solutions()` returns an object of class `zusmt_sat_solutions`. It is a
 #' data frame in long form, one row per variable per solution:
 #'
 #' \describe{
@@ -215,7 +215,7 @@ sat_solutions.zusat_solver <- function(
 #' models found, not the rows kept. Selecting columns gives a plain data
 #' frame, since the result no longer has the shape the class promises.
 #'
-#' @name zusat_solutions
+#' @name zusmt_sat_solutions
 #' @seealso [sat_solutions()], [sat_complete()]
 #' @examples
 #' sols <- sat_solutions(list(c(1, 2)))
@@ -240,7 +240,7 @@ new_solutions <- function(found, vars_used, status, stopped) {
   }
   structure(
     out,
-    class = c("zusat_solutions", "data.frame"),
+    class = c("zusmt_sat_solutions", "data.frame"),
     status = status,
     n_solutions = length(found),
     complete = identical(stopped, "exhausted"),
@@ -254,7 +254,7 @@ new_solutions <- function(found, vars_used, status, stopped) {
 #' `limit`, and a truncated enumeration looks exactly like an exhaustive one
 #' unless you ask.
 #'
-#' @param x A [zusat_solutions] object.
+#' @param x A [zusmt_sat_solutions] object.
 #' @return `sat_n_solutions()` returns a count. `sat_complete()` returns
 #'   `TRUE` only when the enumeration proved there are no further models:
 #'   `FALSE` when it stopped at `limit`, and `FALSE` when a solve returned
@@ -275,9 +275,9 @@ sat_complete <- function(x) {
 }
 
 #' @export
-format.zusat_solutions <- function(x, ...) {
+format.zusmt_sat_solutions <- function(x, ...) {
   sprintf(
-    "<zusat_solutions> %s  (%d solution%s%s)",
+    "<zusmt_sat_solutions> %s  (%d solution%s%s)",
     sat_status(x),
     sat_n_solutions(x),
     if (sat_n_solutions(x) == 1L) "" else "s",
@@ -292,7 +292,7 @@ format.zusat_solutions <- function(x, ...) {
 }
 
 #' @export
-`[.zusat_solutions` <- function(x, ...) {
+`[.zusmt_sat_solutions` <- function(x, ...) {
   restore_result(
     NextMethod(),
     x,
@@ -302,7 +302,7 @@ format.zusat_solutions <- function(x, ...) {
 }
 
 #' @export
-print.zusat_solutions <- function(x, n = 10L, ...) {
+print.zusmt_sat_solutions <- function(x, n = 10L, ...) {
   cat(format(x), "\n", sep = "")
   if (nrow(x) == 0L) {
     return(invisible(x))
@@ -316,6 +316,6 @@ print.zusat_solutions <- function(x, n = 10L, ...) {
 }
 
 #' @export
-as.data.frame.zusat_solutions <- function(x, ...) {
+as.data.frame.zusmt_sat_solutions <- function(x, ...) {
   data.frame(solution = x$solution, variable = x$variable, value = x$value)
 }

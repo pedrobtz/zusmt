@@ -7,7 +7,7 @@
 sat_assignment(x)
 }
 \arguments{
-\item{x}{A \link{zusat_solution}.}
+\item{x}{A \link{zusmt_sat_solution}.}
 }
 \value{
 A logical vector named by variable number, empty when the formula

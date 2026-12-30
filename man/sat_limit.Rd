@@ -7,7 +7,7 @@
 sat_limit(solver, name, value)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 
 \item{name}{One of \code{"conflicts"}, \code{"decisions"}, \code{"preprocessing"},
 \code{"localsearch"}, \code{"ticks"} or \code{"terminate"}. \code{"conflicts"} is the usual

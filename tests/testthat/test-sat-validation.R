@@ -238,7 +238,7 @@ test_that("a data frame is rejected rather than solved column by column", {
 })
 
 test_that("a solution object is rejected as input", {
-  # a zusat_solution is a data frame, so it hit the same path
+  # a zusmt_sat_solution is a data frame, so it hit the same path
   sol <- sat_solve(list(c(1, 2)))
   expect_error(sat_solve(sol), "list of clauses")
 })

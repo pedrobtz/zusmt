@@ -1,7 +1,7 @@
 test_that("a formula can be solved without a solver object", {
   sol <- sat_solve(list(c(1, 2), c(-1, 2)))
 
-  expect_s3_class(sol, "zusat_solution")
+  expect_s3_class(sol, "zusmt_sat_solution")
   expect_equal(sat_status(sol), "sat")
   expect_true(sat_is_sat(sol))
 })
@@ -132,16 +132,16 @@ test_that("the bundled solver reports its version", {
 
 test_that("objects print informatively", {
   s <- sat_solver(list(c(1, 2)))
-  expect_output(print(s), "zusat_solver")
+  expect_output(print(s), "zusmt_sat_solver")
   expect_output(print(s), "variables")
 
-  expect_output(print(sat_solve(s)), "zusat_solution")
+  expect_output(print(sat_solve(s)), "zusmt_sat_solution")
   expect_output(print(sat_solve(list(1, -1))), "unsat")
 })
 
 test_that("solving something that is neither formula nor solver errors", {
-  expect_error(sat_solve(42), "list of clauses or a zusat_solver")
-  expect_error(sat_solve("x"), "list of clauses or a zusat_solver")
+  expect_error(sat_solve(42), "list of clauses or a zusmt_sat_solver")
+  expect_error(sat_solve("x"), "list of clauses or a zusmt_sat_solver")
 })
 
 # ---------------------------------------------------------------------------
