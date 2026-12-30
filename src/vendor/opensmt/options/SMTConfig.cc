@@ -91,6 +91,7 @@ namespace opensmt {
   }
 
   ConfValue::ConfValue(const ASTNode& s_expr_n) {
+      zusmt::check_stack();  /* zusmt: patch rule 18 */
       if (s_expr_n.getType() == SEXPRL_T) {
           type = O_LIST;
           configs = new std::list<ConfValue*>;

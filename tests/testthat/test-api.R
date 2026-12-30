@@ -278,11 +278,122 @@ test_that("deeply nested input is an R error, and the solver survives it", {
   # Parentheses inside comments, strings and quoted symbols are not structure.
   quoted <- paste0("(declare-const |", strrep("(", 2e4), "| Bool) ; ", strrep("(", 2e4))
   expect_silent(smt_assert(s, quoted))
+})
 
-  # Within the limit, deep input still works.
-  ok <- paste0("(assert ", strrep("(not ", 5000), "p", strrep(")", 5000), ")")
-  smt_assert(s, ok)
+test_that("the nesting cap is exact: limit - 1 and limit run, limit + 1 is refused (#86, #93)", {
+  # Read from C (kMaxNesting), not restated; the documentation says 10,000.
+  limit <- max_nesting()
+  expect_identical(limit, 10000L)
+
+  s <- smt_solver("QF_UF")
+  expect_silent(smt_assert(s, nested_info(limit - 1L)))
+  expect_silent(smt_assert(s, nested_info(limit)))
+  expect_error(smt_assert(s, nested_info(limit + 1L)), "nested more than 10000 levels",
+               class = "zusmt_input_too_deep")
+
+  # The refusal ran nothing and left the solver usable.
+  smt_assert(s, "(declare-const p Bool) (assert p)")
   expect_identical(smt_check(s), "sat")
+})
+
+test_that("(not ...) at the nesting cap is answered, or refused under ASan; the solver survives (#93)", {
+  # Under gcc ASan a level costs about 4 KB of C stack, and 5,000 levels
+  # overflowed a 16 MB stack before the guard (#93). A normal build answers.
+  s <- smt_solver("QF_UF")
+  smt_assert(s, "(declare-const p Bool)")
+  res <- tryCatch(
+    {
+      smt_assert(s, nested_not(max_nesting()))
+      smt_check(s)
+    },
+    zusmt_input_too_deep = function(e) e
+  )
+  if (address_sanitized()) {
+    expect_true(identical(res, "sat") || inherits(res, "zusmt_input_too_deep"))
+  } else {
+    expect_identical(res, "sat")
+  }
+
+  # Either way the solver still works: q is free whatever happened to p.
+  smt_assert(s, "(declare-const q Bool) (assert q)")
+  expect_identical(smt_check(s), "sat")
+})
+
+test_that("on a small C stack the guard raises a classed error, and the solver survives (#93)", {
+  # 512 KB, a small thread's stack, of which the guard keeps 256 KB back.
+  local_mocked_bindings(stack_budget = function() 512 * 1024)
+
+  s <- smt_solver("QF_UF")
+  smt_assert(s, "(declare-const p Bool)")
+  # The other side first: shallow input is untouched by the guard.
+  smt_assert(s, nested_not(20L))
+  expect_identical(smt_check(s), "sat")
+  # Deep input within the textual cap is refused in the term builder, with
+  # the cap's class and the command named, rather than overflowing.
+  err <- expect_error(smt_assert(s, nested_not(max_nesting())), "too deeply for the C stack",
+                      class = "zusmt_input_too_deep")
+  expect_match(conditionMessage(err), "in command 1 of 1 (assert)", fixed = TRUE)
+  expect_identical(conditionCall(err)[[1]], quote(smt_assert))
+  smt_assert(s, "(declare-const q Bool) (assert q)")
+  expect_identical(smt_check(s), "sat")
+
+  # A deep term from shallow text: the check works, printing the core is
+  # refused, and the names (which print nothing deep) still come back.
+  chain <- smt_solver("QF_UF", unsat_cores = TRUE)
+  smt_assert(chain, define_fun_chain(5000L))
+  expect_identical(smt_check(chain), "unsat")
+  expect_error(smt_unsat_core(chain), "too deeply for the C stack", class = "zusmt_input_too_deep")
+  expect_identical(sort(smt_unsat_core(chain, named_only = TRUE)), c("A", "B"))
+  expect_identical(smt_check(chain), "unsat")
+})
+
+test_that("a 20,000-long define-fun chain with an unsat core never crashes (#93)", {
+  # Segfaulted in printTerm_ on a plain -O2 build with an 8 MB stack. The core
+  # comes back where the stack holds it (Windows' 64 MB) and is refused with
+  # the classed error where it does not.
+  s <- smt_solver("QF_UF", unsat_cores = TRUE)
+  smt_assert(s, define_fun_chain(20000L))
+  expect_identical(smt_check(s), "unsat")
+  core <- tryCatch(smt_unsat_core(s), zusmt_input_too_deep = function(e) e)
+  if (is.character(core)) {
+    # Both assertions, each printed whole: 20,000 applications of f.
+    expect_setequal(names(core), c("A", "B"))
+    expect_identical(lengths(gregexpr("(f ", core, fixed = TRUE)), c(20000L, 20000L))
+  } else {
+    expect_s3_class(core, "zusmt_input_too_deep")
+  }
+  expect_identical(sort(smt_unsat_core(s, named_only = TRUE)), c("A", "B"))
+})
+
+test_that("where R does not know the stack, the guard asks the operating system (#93)", {
+  # The OS figure is what is left of this thread's stack: it agrees with R's
+  # where R gives one, and it shrinks as R recurses by what R says it used.
+  here <- function() c(os = os_stack_remaining(), r = stack_budget())
+  # Through lapply(), so each level is a C frame whatever the R evaluator does.
+  deeper <- function(n) if (n == 0L) here() else lapply(1L, function(i) deeper(n - 1L))[[1L]]
+  top <- here()
+  low <- deeper(50L)
+  expect_gt(top[["os"]], 0)
+  expect_gt(top[["os"]] - low[["os"]], 0)
+  if (!is.na(top[["r"]])) {
+    expect_gt(top[["os"]], top[["r"]] / 2)
+    expect_lt(top[["os"]], top[["r"]] * 2)
+    used_r <- top[["r"]] - low[["r"]]
+    expect_lt(abs((top[["os"]] - low[["os"]]) - used_r), 0.1 * used_r + 16 * 1024)
+  }
+
+  # With NA from R, the OS figure bounds the guard: deep input is still
+  # answered on a normal build, and the deep core still never crashes.
+  local_mocked_bindings(stack_budget = function() NA_real_)
+  s <- smt_solver("QF_UF")
+  smt_assert(s, "(declare-const p Bool)")
+  smt_assert(s, nested_not(100L))
+  expect_identical(smt_check(s), "sat")
+  chain <- smt_solver("QF_UF", unsat_cores = TRUE)
+  smt_assert(chain, define_fun_chain(20000L))
+  expect_identical(smt_check(chain), "unsat")
+  core <- tryCatch(smt_unsat_core(chain), zusmt_input_too_deep = function(e) e)
+  expect_true(is.character(core) || inherits(core, "zusmt_input_too_deep"))
 })
 
 test_that("lexer errors are raised with their text, and print nothing", {

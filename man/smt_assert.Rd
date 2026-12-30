@@ -42,8 +42,11 @@ assertion using an undeclared name.
 \item \code{zusmt_unsupported_input}: an assertion is outside what the solver's
 logic can decide -- a non-difference constraint under \code{QF_IDL} or
 \code{QF_RDL}. The assertion is not added.
-\item \code{zusmt_input_too_deep}: the text nests more than 10,000 levels of
-parentheses, which would overflow the C stack. Nothing has run.
+\item \code{zusmt_input_too_deep}: the input nests deeper than the solver can
+take: 10,000 levels of parentheses, or fewer where the C stack is small.
+Text past 10,000 levels is refused before anything runs. Below that, a
+command whose terms need more C stack than is left fails with the same
+class, and the commands before it have taken effect.
 }
 }
 

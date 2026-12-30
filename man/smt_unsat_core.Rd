@@ -23,6 +23,10 @@ an R caller wants.}
 A character vector of assertions in the solver's own printed form,
 or of names when \code{named_only = TRUE}. If any assertion in the core was
 named, the names come back as the vector's \code{names()}.
+
+A term built deep through \code{define-fun}, deeper than the C stack can
+print, is refused with an error of class \code{zusmt_input_too_deep};
+\code{named_only = TRUE} still works for it.
 }
 \description{
 The subset of the assertions that is already unsatisfiable on its own --

@@ -401,6 +401,96 @@ patch_exact logics/SubstLoopBreaker.h \
   's/^    union { SNRef s; PTRef t; } vars\[0\];/    __extension__ union { SNRef s; PTRef t; } vars[0];  \/* zusmt: patch rule 17 *\//' \
   'TargetVarList::vars'
 
+# 18. A crash on deep input (#93). The parser is iterative, but five functions
+#    recurse once per level of the syntax tree or of a term: building a term
+#    (parseTerm) or a sort (sortFromASTNode) from the tree, reading an
+#    s-expression attribute (ConfValue), and printing a term (printTerm_,
+#    pp), which unsat cores, interpolants and get-value reach. No fixed depth
+#    is safe for them -- a level costs from about 128 bytes (-O2) to about 4 KB
+#    (gcc ASan with LTO), and a chain of define-funs builds a term of any
+#    depth from text three levels deep -- so each now starts by asking the
+#    stack guard (zusmt::check_stack() in src/r_compat.h), which throws a
+#    classed condition_error before the stack runs out. Upstream catches only
+#    ApiException and std::logic_error, so it unwinds to the R boundary.
+#    printTerm_ is virtual; ArithLogic's override ends in Logic::printTerm_,
+#    so every level still passes the check. Re-audit these five at each bump:
+#    a new recursive function needs a line here.
+echo "==> the C stack guard on the recursive functions"
+for f in api/Interpret.cc logics/Logic.cc options/SMTConfig.cc; do
+  grep -q '^#include <r_compat.h>$' "${vendor}/${f}" ||
+    { echo "ERROR: ${f} no longer includes r_compat.h (rule 11); rule 18 needs it" >&2; exit 1; }
+done
+patch_exact api/Interpret.cc \
+  's|^PTRef Interpret::parseTerm(const ASTNode& term, LetRecords& letRecords) {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 18 */|' \
+  'parseTerm(): check the C stack first'
+patch_exact api/Interpret.cc \
+  's|^SRef Interpret::sortFromASTNode(ASTNode const & node) const {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 18 */|' \
+  'sortFromASTNode(): check the C stack first'
+patch_exact logics/Logic.cc \
+  's|^std::string Logic::printTerm_(PTRef tr, bool ext, bool safe) const {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 18 */|' \
+  'Logic::printTerm_(): check the C stack first'
+patch_exact logics/Logic.cc \
+  's|^std::string Logic::pp(PTRef tr) const {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 18 */|' \
+  'Logic::pp(): check the C stack first'
+patch_exact options/SMTConfig.cc \
+  's|^  ConfValue::ConfValue(const ASTNode& s_expr_n) {$|&\
+      zusmt::check_stack();  /* zusmt: patch rule 18 */|' \
+  'ConfValue(const ASTNode&): check the C stack first'
+
+# 19. The syntax tree's destructor recursed once per level too, and a
+#    destructor may neither overflow nor throw. ~ASTNode now frees the tree
+#    from a work list: each node's children are taken from it (skipping null
+#    ones, which run_script() leaves where it freed a command early) before
+#    it is deleted, so no delete recurses. The work list allocates, so running
+#    out of memory while freeing a tree calls std::terminate; recursing
+#    crashed on any deep tree. The block is compared whole before it is
+#    replaced, so an upstream change to it fails the re-vendor. The newline
+#    that ends the sed expression is load-bearing: without it BSD sed writes
+#    the text with no newline and GNU sed with one, and the trees differ.
+echo "==> an iterative syntax-tree destructor"
+astnode_old=$(cat <<'BLOCK'
+      ~ASTNode() {
+          if (children) {
+              for (auto ci = children->begin(); ci != children->end(); ci++) {
+                  delete *ci;
+              };
+              delete children;
+          }
+          free(val);
+      }
+BLOCK
+)
+astnode_now=$(sed -n '/^      ~ASTNode() {$/,/^      }$/p' "${vendor}/options/SMTConfig.h")
+[ "${astnode_now}" = "${astnode_old}" ] ||
+  { echo "ERROR: ~ASTNode in options/SMTConfig.h is not the one rule 19 replaces; re-derive it" >&2; exit 1; }
+patch_exact options/SMTConfig.h \
+  '/^      ~ASTNode() {$/,/^      }$/c\
+\      ~ASTNode() {  /* zusmt: patch rule 19 -- iterative, so a deep tree cannot overflow the stack */\
+\          std::vector<ASTNode *> pending;\
+\          auto take = [&pending](std::vector<ASTNode *> *& list) {\
+\              if (list == nullptr) return;\
+\              for (ASTNode * child : *list) if (child != nullptr) pending.push_back(child);\
+\              delete list;\
+\              list = nullptr;\
+\          };\
+\          take(children);\
+\          while (not pending.empty()) {\
+\              ASTNode * node = pending.back();\
+\              pending.pop_back();\
+\              take(node->children);\
+\              delete node;  /* its children are gone, so this does not recurse */\
+\          }\
+\          free(val);\
+\      }
+' \
+  '~ASTNode(): free the tree from a work list, not by recursion'
+grep -q 'zusmt: patch rule 19' "${vendor}/options/SMTConfig.h" ||
+  { echo "ERROR: rule 19 did not land in options/SMTConfig.h" >&2; exit 1; }
+
 # A class- or namespace-scope thread_local of non-trivial type is the whole
 # mingw link failure above, and a version bump could reintroduce one in a file
 # nothing here patches. Cheap to assert, and it needs no linker.
