@@ -630,7 +630,9 @@ The layout landed in [#91](https://github.com/pedrobtz/zusmt/pull/91):
 
 The bump is [#92](https://github.com/pedrobtz/zusmt/pull/92), CaDiCaL `rel-3.1.1` (commit `601d873`):
 - Upstream now initialises every `Flags` bit and includes `<tuple>` in `vivify.cpp`, so both of those rules refused to run, as designed, and are gone.
-- One new rule ends `citten.c`, which is new in 3.1.1, with a newline: clang's `-pedantic` reported it as `-Wnewline-eof`.
+- Two new rules:
+  - one ends `citten.c`, which is new in 3.1.1, with a newline, because clang's `-pedantic` reported it as `-Wnewline-eof`;
+  - one adds `<time.h>` to `resources.cpp`, whose new `clock_gettime` path failed to compile under libc++ in the `clang23` leg.
 - `kitten` is now `citten`, and there are four new sources (`ddfw.cpp`, `extprop.cpp`, `exttoint.cpp`, `ipasir2.cpp`).
 - Emil Landbeck joins CaDiCaL's copyright holders and `Authors@R`.
 

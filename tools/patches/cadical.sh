@@ -142,6 +142,25 @@ printf '\n' >> "$DEST/citten.c"
   exit 1
 }
 
+# ------------------------------------------- resources.cpp: <time.h>
+# rel-3.1.1's resources.cpp calls clock_gettime with CLOCK_MONOTONIC and
+# CLOCK_PROCESS_CPUTIME_ID whenever _POSIX_C_SOURCE is defined, but includes
+# only <sys/time.h>, <sys/resource.h>, <sys/types.h> and <unistd.h>, which
+# need not declare them. glibc's headers happen to; under libc++ in the
+# clang23 container (CRAN's clang flavour) nothing does, and the file fails
+# to compile. This adds the header POSIX names for them, and refuses to run
+# once upstream includes it.
+if grep -q '^#include <time.h>$' "$DEST/resources.cpp"; then
+  echo "patch-for-r: resources.cpp already includes <time.h>; drop this rule" >&2
+  exit 1
+fi
+perl -pi -e 's/^#include <sys\/time\.h>$/#include <sys\/time.h>\n#include <time.h>/' \
+  "$DEST/resources.cpp"
+grep -q '^#include <time.h>$' "$DEST/resources.cpp" || {
+  echo "patch-for-r: could not add #include <time.h> to resources.cpp" >&2
+  exit 1
+}
+
 # ------------------------------------------------------------------ guard
 # A substitution that stops matching is how this script fails quietly, so
 # assert the end state instead of trusting the rewrite.

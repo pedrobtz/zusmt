@@ -83,7 +83,8 @@ CaDiCaL system package on the platforms CRAN builds for. `tools/vendor-cadical.s
 imports it, and `tools/patches/cadical.sh` rewrites it in the same
 spirit as OpenSMT's patches: console output to `Rprintf`/`REprintf`,
 `abort()`/`exit()` to `Rf_error`, the fork/exec compressed-file code compiled
-out, and the final newline `citten.c` lacks added.
+out, the `#include <time.h>` that `resources.cpp` relies on added, and the
+final newline `citten.c` lacks added.
 The two solvers share one shared object with hidden visibility, which exports
 only `R_init_zusmt`.
 

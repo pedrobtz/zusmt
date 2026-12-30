@@ -254,8 +254,9 @@ per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD
 `VENDORED`, `manifest.tsv` and `checksums.sha256` under `tools/vendor/cadical/`. The patch script is
 a set of substitutions, as OpenSMT's `tools/patches/opensmt.sh` is. It reroutes CaDiCaL's stdio writes to
 `Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, compiles out the
-pipe paths, and ends `citten.c` with the newline `rel-3.1.1` lacks (clang's `-pedantic` reports
-it). That rule refuses to run once upstream has the newline, as the two that `rel-3.1.1` retired
+pipe paths, adds the `<time.h>` that `resources.cpp` needs for `CLOCK_MONOTONIC` under libc++
+(the `clang23` leg), and ends `citten.c` with the newline `rel-3.1.1` lacks (clang's `-pedantic`
+reports it). Each of those rules refuses to run once upstream has the newline, as the two that `rel-3.1.1` retired
 did (`#include <tuple>` in `vivify.cpp`, and the `Flags` bits valgrind reported, zusat#30). Its
 closing guard
 asserts the end state, so a rule that stops matching fails the re-vendor. It is not "vendored
