@@ -90,20 +90,6 @@ jobs:
       # the test files it touches first, for three minutes; the schedule and
       # a dispatch run the whole suite.
       pr-test-minutes: 3
-      # The default, plus two options for the forked children of
-      # test-sat-proof.R (#60), which exit on their own through mcexit():
-      # * --child-silent-after-fork: each child's leak summary reported the
-      #   parent's heap it inherited (CaDiCaL's solvers, cli's thread) as
-      #   "possibly lost", none of it leaked; zuregex does the same.
-      # * --run-libc-freeres=no: at a child's exit valgrind ran glibc's
-      #   cleanup, which syncs the R script's read stream with a relative
-      #   lseek on the descriptor the parent shares. Nine children rewound
-      #   run.R by its 97 unread bytes each, to byte 74, and the parent then
-      #   ran "aths(c(normalizePath(...". It only frees libc's own memory, so
-      #   no finding of ours is lost.
-      valgrind-opts: >-
-        --leak-check=full --track-origins=yes --num-callers=30
-        --child-silent-after-fork=yes --run-libc-freeres=no
       env: |
         MAKEFLAGS=-j4
 

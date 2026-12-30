@@ -271,12 +271,14 @@ test_that("a forked child that collects a tracing solver leaves the proof intact
 
   path <- tempfile(fileext = ".drat")
   s <- traced(path)
-  job <- parallel::mcparallel({
-    rm(s)
-    gc()
+  expect_identical(
+    in_fork({
+      rm(s)
+      gc()
+      "collected"
+    }),
     "collected"
-  })
-  expect_identical(parallel::mccollect(job)[[1]], "collected")
+  )
   sat_close_proof(s)
   expect_identical(readBin(path, "raw", file.size(path) + 1L), expected)
 })
@@ -285,12 +287,10 @@ test_that("a forked child cannot write to or close the parent's proof (#60)", {
   skip_on_os("windows") # no fork()
   # What a call does in a forked child: "ran", or its error message.
   in_child <- function(expr) {
-    parallel::mccollect(parallel::mcparallel(
-      tryCatch({
-        force(expr)
-        "ran"
-      }, error = function(e) conditionMessage(e))
-    ))[[1]]
+    in_fork({
+      force(expr)
+      "ran"
+    })
   }
   reference <- tempfile(fileext = ".drat")
   r <- sat_solver()
