@@ -318,6 +318,181 @@
 </ul><p>Nothing in the current design forecloses it: <code>RInterpret</code> already exposes <code>theLogic()</code>, which is the entry point (b) would build on.</p>
 </div>
 <div class="section level2">
+<h2 id="v020--sat-joins-from-zusat">v0.2.0 — SAT joins (from <code>zusat</code>)<a class="anchor" aria-label="anchor" href="#v020--sat-joins-from-zusat"></a></h2>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/41" class="external-link">v0.2.0 (#41)</a>. The design is <a href="https://github.com/pedrobtz/packages/blob/main/rfcs/plans/merge-zusat-zusmt.md" class="external-link">merge-zusat-zusmt.md</a> in <code>pedrobtz/packages</code> (#308, answers in #310), with its <a href="https://github.com/pedrobtz/packages/blob/main/rfcs/plans/merge-zusat-zusmt-plan.md" class="external-link">plan</a>. This section orders that design into stages and does not restate it; where the two disagree, the design wins.</p>
+<p><strong>What joins.</strong> <code>zusat</code> 0.1.0, the Boolean satisfiability package over CaDiCaL <code>rel-3.0.1</code>, released on r-universe from <code>72d4e31</code> (tagged <code>v0.1.0</code> in <code>pedrobtz/zusat</code>). Its 31 exports (<code>sat_*</code>, <code>read_dimacs()</code>, <code>write_dimacs()</code>), its tests and CaDiCaL’s regression corpus come with their history. CaDiCaL is built into the same shared object as OpenSMT. <code>zusmt</code> 0.1.0 is tagged <code>v0.1.0</code> at <code>7382de4</code>, and #18 closed as released on r-universe. The portfolio wants it because CRAN takes two new packages per maintainer in 30 days, and satisfiability modulo theories includes Boolean satisfiability, so <code>zusmt</code> is the wider name.</p>
+<p><strong>Decisions.</strong> Settled by the maintainer on 2026-12-30, from the design’s open questions:</p>
+<ol style="list-style-type: decimal"><li>
+<code>sat_*</code> stays a set of functions of its own, not a mode of <code><a href="reference/smt_solver.html">smt_solver()</a></code>. The two APIs share no input format, result type or extra, and no export is renamed.</li>
+<li>GMP, pthreads and C++20 are accepted for <code>zusat</code>’s users. Binary users notice nothing; source installs need what <code>zusmt</code>’s already do.</li>
+<li>Both vendored trees move to <code>src/vendor/</code> with one <code>src/vendor/PROVENANCE</code>, in Stage S6, after the move. The substitution scripts are kept (moved to <code>tools/patches/</code>) rather than rewritten as <code>.patch</code> files, and the exception is recorded in <code>CLAUDE.md</code>. Until then CaDiCaL stays in <code>src/cadical/</code> beside <code>src/opensmt/</code>.</li>
+<li>
+<code>ubsan (gcc)</code> may leave pull requests (schedule, dispatch and release dispatch only) if it is still over 10 minutes after parallel builds and r-actions v1.59.0. <code>ubsan (clang)</code> stays on every pull request. Stage S2 measures it and records the outcome in <code>CLAUDE.md</code>.</li>
+</ol><p>The design’s own calls stand unless a stage records otherwise: target 0.2.0 from <code>0.1.0.9000</code>; S3 classes <code>zusmt_sat_solver</code>, <code>zusmt_sat_solution</code> and <code>zusmt_sat_solutions</code>, none inheriting from <code>zusmt_solver</code>; <code>zusat</code>’s bare <code><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop()</a></code> errors stay unclassed until after 0.2.0 (<code>zusat#25</code> R9); moved R and test files take a <code>sat-</code> prefix; the <code>.Call</code> names, the C prefix and the <code>ZUSAT_*</code> macros stay.</p>
+<p><strong>The symbol clash, settled.</strong> Both trees built into one shared object link with no clash. Every vendored name is namespaced already (<code>CaDiCaL::</code>, <code>opensmt::</code>, OpenSMT’s MiniSat core included), and the C symbols carry prefixes (<code>ccadical_</code>, <code>kitten_</code>, <code>osmt_yy</code>). The definitions the two trees share are libc++ or libstdc++ template instantiations, which the linker may merge. No translation unit includes headers of both solvers, and of <code>zusat</code>‘s eight <code>-D</code> flags only <code>NDEBUG</code> appears in OpenSMT. Two build changes are needed, and neither touches OpenSMT: <code>-Icadical</code> goes (<code>zusat_options.cpp</code> includes <code>cadical/internal.hpp</code>), and a patch rule adds <code>#include &lt;tuple&gt;</code> to <code>vivify.cpp</code>, which libstdc++ 12 stops providing transitively at C++20. Hidden visibility (<code>$(C_VISIBILITY)</code>, <code>$(CXX_VISIBILITY)</code>) leaves <code>R_init_zusmt</code> as the only exported symbol of the package’s or the solvers’, and <code>test-abi.R</code> holds it there.</p>
+<p><strong>CI budget.</strong> Every pull-request job of the merged package must finish in under 10 minutes, <code>full-ci</code> included. The figures below are minutes. “Today” was measured before the merge, and the estimates are measured again in Stage S2, which records what it found here.</p>
+<!-- markdownlint-disable MD013 -->
+<table class="table"><colgroup><col width="13%"><col width="17%"><col width="17%"><col width="17%"><col width="17%"><col width="17%"></colgroup><thead><tr><th>Pull-request job</th>
+<th align="right">
+<code>zusmt</code> today</th>
+<th align="right">
+<code>zusat</code> today</th>
+<th align="right">Merged, as is (estimate)</th>
+<th align="right">Merged, <code>-j4</code> and r-actions v1.59 (estimate)</th>
+<th align="right">Merged, measured (S2)</th>
+</tr></thead><tbody><tr><td><code>R-CMD-check / ubuntu-latest (release)</code></td>
+<td align="right">8.7</td>
+<td align="right">3.7</td>
+<td align="right">11.5</td>
+<td align="right">6</td>
+<td align="right"></td>
+</tr><tr><td><code>R-CMD-check / clang23</code></td>
+<td align="right">9.8</td>
+<td align="right">4.6</td>
+<td align="right">12</td>
+<td align="right">7 to 8</td>
+<td align="right"></td>
+</tr><tr><td><code>sanitizers / ubsan (gcc)</code></td>
+<td align="right">19.8</td>
+<td align="right">—</td>
+<td align="right">26</td>
+<td align="right">11 to 12</td>
+<td align="right"></td>
+</tr><tr><td><code>sanitizers / ubsan (clang)</code></td>
+<td align="right">11.8</td>
+<td align="right">—</td>
+<td align="right">15.5</td>
+<td align="right">7</td>
+<td align="right"></td>
+</tr><tr><td><code>lto / lto</code></td>
+<td align="right">6.7</td>
+<td align="right">—</td>
+<td align="right">9.5</td>
+<td align="right">9.5 (no <code>env</code> input)</td>
+<td align="right"></td>
+</tr><tr><td><code>rchk / rchk</code></td>
+<td align="right">5.5</td>
+<td align="right">4.2</td>
+<td align="right">8.5</td>
+<td align="right">8.5 (no <code>env</code> input)</td>
+<td align="right"></td>
+</tr><tr><td>
+<code>gctorture / gctorture</code> (quick)</td>
+<td align="right">2.8</td>
+<td align="right">9.3 (step 100)</td>
+<td align="right">5</td>
+<td align="right">5</td>
+<td align="right"></td>
+</tr><tr><td><code>coverage / native</code></td>
+<td align="right">3.9</td>
+<td align="right">—</td>
+<td align="right">5.5</td>
+<td align="right">5.5</td>
+<td align="right"></td>
+</tr><tr><td>
+<code>R-CMD-check / windows-latest</code> (<code>full-ci</code>)</td>
+<td align="right">10.5</td>
+<td align="right">4.3</td>
+<td align="right">13.5</td>
+<td align="right">7</td>
+<td align="right"></td>
+</tr></tbody></table><!-- markdownlint-enable MD013 --><p>The levers, in order: <code>MAKEFLAGS=-j4</code> through the <code>env</code> input of <code>r-cmd-check.yml</code>, <code>sanitizers.yml</code>, <code>gctorture.yml</code> and (since v1.59.0) <code>coverage.yml</code>; r-actions v1.59.0’s single UBSan build and pull-request budgets; and only then decision 4. <code>lto.yml</code> and <code>rchk.yml</code> have no <code>env</code> input yet (r-actions#179).</p>
+<p><strong>Stages.</strong></p>
+<!-- markdownlint-disable MD013 -->
+<table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>Stage</th>
+<th>CI</th>
+<th>Issue</th>
+<th>Pull request</th>
+<th>Done</th>
+</tr></thead><tbody><tr><td><a href="#stage-s1--design">S1 — Design</a></td>
+<td>quick</td>
+<td><a href="https://github.com/pedrobtz/zusmt/issues/42" class="external-link">#42</a></td>
+<td><a href="https://github.com/pedrobtz/zusmt/pull/49" class="external-link">#49</a></td>
+<td>2026-12-30</td>
+</tr><tr><td><a href="#stage-s2--move">S2 — Move</a></td>
+<td>full</td>
+<td><a href="https://github.com/pedrobtz/zusmt/issues/43" class="external-link">#43</a></td>
+<td></td>
+<td></td>
+</tr><tr><td><a href="#stage-s3--names">S3 — Names</a></td>
+<td>quick</td>
+<td><a href="https://github.com/pedrobtz/zusmt/issues/44" class="external-link">#44</a></td>
+<td></td>
+<td></td>
+</tr><tr><td><a href="#stage-s4--assurance-and-issues">S4 — Assurance and issues</a></td>
+<td>quick</td>
+<td><a href="https://github.com/pedrobtz/zusmt/issues/45" class="external-link">#45</a></td>
+<td></td>
+<td></td>
+</tr><tr><td><a href="#stage-s5--retire-zusat">S5 — Retire <code>zusat</code></a></td>
+<td>none</td>
+<td><a href="https://github.com/pedrobtz/zusmt/issues/46" class="external-link">#46</a></td>
+<td></td>
+<td></td>
+</tr><tr><td><a href="#stage-s6--vendored-layout">S6 — Vendored layout</a></td>
+<td>quick, then full</td>
+<td><a href="https://github.com/pedrobtz/zusmt/issues/47" class="external-link">#47</a></td>
+<td></td>
+<td></td>
+</tr><tr><td><a href="#stage-s7--review">S7 — Review</a></td>
+<td>full</td>
+<td><a href="https://github.com/pedrobtz/zusmt/issues/48" class="external-link">#48</a></td>
+<td></td>
+<td></td>
+</tr></tbody></table><!-- markdownlint-enable MD013 --><div class="section level3">
+<h3 id="stage-s1--design">Stage S1 — Design<a class="anchor" aria-label="anchor" href="#stage-s1--design"></a></h3>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/42" class="external-link">#42</a>. <strong>CI.</strong> <code>quick</code>.</p>
+<p>This section, and the SAT half of <a href="CLAUDE.html">CLAUDE.md</a>: the <code>-D</code> flags and why each exists, <code>ZUSAT_MAX_VAR</code>, the handle tag, the proof writer, the CaDiCaL vendoring commands, and the rule for <code>ubsan (gcc)</code>.</p>
+<p>Exit: the stage issues exist under #41, labelled <code>stage</code>, and this table links each one.</p>
+</div>
+<div class="section level3">
+<h3 id="stage-s2--move">Stage S2 — Move<a class="anchor" aria-label="anchor" href="#stage-s2--move"></a></h3>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/43" class="external-link">#43</a>. <strong>CI.</strong> <code>full</code>: a second vendored tree, a joined <code>Makevars.in</code>, and what the shared object exports.</p>
+<p><code>zusat</code>’s history rewritten with <code>git filter-repo</code> to the design’s paths (step 2 of “How the merge goes”), its bare <code>#N</code> turned into <code>zusat#N</code>, and merged with <code>--allow-unrelated-histories</code>. The version goes to <code>0.1.0.9000</code>. The joined files are <code>init.cc</code>, <code>Makevars.in</code> (with a <code>-lpsapi</code> placeholder only <code>configure.win</code> fills), <code>DESCRIPTION</code>, <code>NEWS.md</code>, <code>inst/COPYRIGHTS</code>, <code>LICENSE.note</code>, <code>.Rbuildignore</code>, <code>_pkgdown.yml</code>, <code>inst/WORDLIST</code> and the workflows. CaDiCaL’s vendoring files move to <code>tools/vendor/cadical/</code>. No change in behaviour: the tests change only <code>zusat</code> to <code>zusmt</code> in <code><a href="https://rdrr.io/r/base/library.html" class="external-link">library()</a></code>, <code>zusat::</code>, <code>package =</code> and <code><a href="https://rdrr.io/r/base/ns-internal.html" class="external-link">asNamespace()</a></code>.</p>
+<p>New tests: a handle of each kind refused by the other’s functions, and <code>test-abi.R</code>, which asserts that the shared object exports only <code>R_init_zusmt</code>.</p>
+<p>Exit:</p>
+<ul><li>Expectations and skips per test file equal the sum of the two packages before (CRAN mode on macOS: 676 and 384 expectations, 3 and 3 skips), plus the new tests.</li>
+<li>
+<code>nm</code> on the shared object shows <code>R_init_zusmt</code> and no <code>CaDiCaL::</code>, <code>opensmt::</code>, <code>ccadical_</code>, <code>kitten_</code> or <code>osmt_yy</code> symbol, and <code>test-abi.R</code> checks the same on every leg.</li>
+<li>
+<code>devtools::check()</code> gives 0 errors and 0 warnings, and no note but the installed size.</li>
+<li>The full profile is green, and every job is under 10 minutes or the decision 4 exception is recorded in <code>CLAUDE.md</code>. The measured column above is filled in.</li>
+<li>
+<code>tools/vendor/cadical/verify</code> passes, and a second run of <code>tools/vendor-cadical.sh</code> leaves <code>git status</code> clean.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="stage-s3--names">Stage S3 — Names<a class="anchor" aria-label="anchor" href="#stage-s3--names"></a></h3>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/44" class="external-link">#44</a>. <strong>CI.</strong> <code>quick</code>.</p>
+<p><code>zusat_solver</code>, <code>zusat_solution</code> and <code>zusat_solutions</code> become <code>zusmt_sat_solver</code>, <code>zusmt_sat_solution</code> and <code>zusmt_sat_solutions</code>, with their methods, help topics, snapshots, the article and <code>_pkgdown.yml</code>. Messages that name <code>zusat</code> (“not a zusat solver handle”) are reworded. <code>NEWS.md</code> says the classes were renamed.</p>
+<p>Exit: no exported class or message names <code>zusat</code>; <code>inherits(sat_solver(), "zusmt_solver")</code> is <code>FALSE</code> and <code>smt_check(sat_solver())</code> fails, both tested.</p>
+</div>
+<div class="section level3">
+<h3 id="stage-s4--assurance-and-issues">Stage S4 — Assurance and issues<a class="anchor" aria-label="anchor" href="#stage-s4--assurance-and-issues"></a></h3>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/45" class="external-link">#45</a>. <strong>CI.</strong> <code>quick</code>.</p>
+<p><code>pkg-assurance</code> on the merged package: <code>.agents/assurance.md</code> with kinds <code>compiled</code>, <code>untrusted-input</code>, <code>spec</code>, <code>lifecycle</code> and <code>emits</code>, its tables for both halves, and <code>assurance.yml</code>. Each gap is filed as an issue, under #41 only if it blocks the release. <code>zusat#24</code> and <code>zusat#25</code> are transferred and labelled <code>from:zusat</code>. <code>zusat#25</code>’s own items are copied into #31, R3 is ticked there, and <code>zusat#25</code> is closed as its duplicate. <code>zusat#10</code> closes as done by S1, and <code>zusat#12</code> closes as released and merged into #41.</p>
+<p>Exit: <code>assurance.yml</code> green; every open <code>zusat</code> issue transferred or closed.</p>
+</div>
+<div class="section level3">
+<h3 id="stage-s5--retire-zusat">Stage S5 — Retire <code>zusat</code>
+<a class="anchor" aria-label="anchor" href="#stage-s5--retire-zusat"></a></h3>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/46" class="external-link">#46</a>. <strong>CI.</strong> none (no pull request here).</p>
+<p><code>zusat</code>’s readme points here, through a pull request to its <code>main</code>. Its r-universe entry is removed once this package’s build with <code>sat_*</code> is green there, and the repository is archived, not deleted. Its First releases card closes, pointing at #41.</p>
+<p>Exit: <code>pedrobtz/zusat</code> archived; r-universe builds no <code>zusat</code>.</p>
+</div>
+<div class="section level3">
+<h3 id="stage-s6--vendored-layout">Stage S6 — Vendored layout<a class="anchor" aria-label="anchor" href="#stage-s6--vendored-layout"></a></h3>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/47" class="external-link">#47</a>. <strong>CI.</strong> <code>quick</code> for the layout, then <code>full</code> for the CaDiCaL bump.</p>
+<p>Both trees go under <code>src/vendor/</code>, with <code>src/vendor/PROVENANCE</code> and the substitution scripts in <code>tools/patches/</code>, as decision 3 says, along with the <code>objects.sh</code> and <code>objects.mk</code> paths, <code>vendor.yml</code>’s <code>vendor-dir</code>s and <code>cleanup</code>. Then CaDiCaL <code>rel-3.1.1</code> (<code>zusat#24</code>, transferred) is re-vendored, and the <code>&lt;tuple&gt;</code> rule goes if upstream’s include makes it match nothing.</p>
+<p>Exit: both <code>verify</code> scripts pass; the bump’s full run is green.</p>
+</div>
+<div class="section level3">
+<h3 id="stage-s7--review">Stage S7 — Review<a class="anchor" aria-label="anchor" href="#stage-s7--review"></a></h3>
+<p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/48" class="external-link">#48</a>. <strong>CI.</strong> <code>full</code>.</p>
+<p><code>pkg-critical-review</code> on the diff since <code>v0.1.0</code>, with its blocking and required findings fixed. Then <code>Version: 0.2.0</code> and the <code>NEWS.md</code> heading, a pull request with <code>full-ci</code>, and a dispatched full run on the release commit, with <code>ubsan (gcc)</code> if decision 4 took it off pull requests. r-universe serves 0.2.0.</p>
+<p>Exit: as the issue’s two boxes say.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="standing-concerns">Standing concerns<a class="anchor" aria-label="anchor" href="#standing-concerns"></a></h2>
 <ul><li>
 <strong>Version bumps</strong>: <code>vendor.sh</code> + patch series is the whole maintenance story. If a patch stops applying, that is the signal upstream changed something we depend on. Patch rule 12 is the one to watch: it fixes an upstream crash (<code>:produce-unsat-cores</code> set after initialization), so a bump whose re-vendor fails on it probably means upstream fixed it too, and the rule can go.</li>
