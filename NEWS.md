@@ -42,6 +42,11 @@
   the solver usable. This covers terms that only become deep through
   `define-fun`: printing the unsat core of a 20,000-long chain crashed even
   on a normal build.
+* `sat_limit()` now bounds every solve of `sat_solutions()`, not only the
+  first (#63). CaDiCaL forgets limits after each solve, so an enumeration
+  under a conflict limit ran its later solves unbounded. Each solve now gets
+  the full limits that were pending when `sat_solutions()` was called, and
+  a solve that reaches one ends the enumeration as incomplete.
 * `smt_check()` with a finite `timeout` too large for the clock, 1e10
   seconds or more, no longer reports `"unknown"` and a timeout at once
   (#61). The conversion to the clock's nanoseconds overflowed into the

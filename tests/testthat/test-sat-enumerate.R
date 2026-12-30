@@ -110,3 +110,30 @@ test_that("a truncated enumeration says so when printed", {
   sols <- sat_solutions(list(c(1, 2)), limit = 1)
   expect_output(print(sols), "stopped at limit")
 })
+
+test_that("sat_limit() bounds every solve of sat_solutions(), not only the first (#63)", {
+  # Variable 1 is in every clause of a 7-into-6 pigeonhole over variables
+  # 2 to 43, so the first model (1 true) costs no conflicts; blocking it
+  # leaves the pigeonhole, which needs many. CaDiCaL resets limits after
+  # each solve, and only the first solve was bounded.
+  shifted <- lapply(pigeonhole(7, 6), function(clause) c(1, clause + sign(clause)))
+
+  s <- sat_solver(shifted)
+  sat_limit(s, "conflicts", 0)
+  sols <- sat_solutions(s, vars = 1)
+  expect_identical(sat_n_solutions(sols), 1L)
+  expect_identical(attr(sols, "stopped"), "unknown")
+  expect_false(sat_complete(sols))
+  # The limits went with the enumeration, as they go with one solve: the
+  # next solve is unbounded and decides the pigeonhole.
+  expect_identical(sat_status(sat_solve(s)), "unsat")
+
+  # The other side: unbounded, or with a budget each solve can meet, the same
+  # enumeration is exhausted after its one model.
+  unbounded <- sat_solutions(sat_solver(shifted), vars = 1)
+  expect_identical(sat_n_solutions(unbounded), 1L)
+  expect_true(sat_complete(unbounded))
+  generous <- sat_solver(shifted)
+  sat_limit(generous, "conflicts", 1e6)
+  expect_true(sat_complete(sat_solutions(generous, vars = 1)))
+})

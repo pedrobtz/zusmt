@@ -97,3 +97,24 @@ margin, sets no deadline, as `Inf` does. It is not an error: the caller
 asked for a bound no solve can reach, and an error would break code that
 passes a large number to mean "no limit". The R side's validation
 (positive, not NA) is unchanged.
+
+## Limits across an enumeration
+
+Settled on 30 December 2026 by #63. The issue left the choice open, so this
+one is the implementer's call, made from what the documentation promised.
+
+`sat_limit()` sets a limit for the next solve, and `sat_solutions()` solves
+once per model. The limits pending when `sat_solutions()` is called now
+bound each of its solves, each with the full budget, not the enumeration
+as a whole. The handle records each limit as it is set, and
+`sat_solutions()` applies them again before every solve. A solve that
+reaches a limit ends the enumeration with `stopped = "unknown"` and
+`complete = FALSE`, as an `"unknown"` does already. The limits are consumed
+by the enumeration, so the next `sat_solve()` is unbounded.
+
+Per solve, because the documentation says limits last one solve and
+CaDiCaL's limits are themselves per solve. A total budget would need zusmt
+to charge each solve's work against it, and a limit would then mean one
+thing to `sat_solve()` and another to `sat_solutions()`. Refusing a limit
+before an enumeration, as a pending constraint is refused, would break code
+that sets one today.

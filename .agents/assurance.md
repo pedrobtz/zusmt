@@ -135,7 +135,7 @@ One row per limit the package enforces. "Straddled by" is the test of
 | SAT: `ZUSAT_MAX_VAR` (1e7), every path (`sat_add`, assumptions, `sat_constrain`, `sat_fixed`, `sat_value`, `read_dimacs`, `sat_reserve`, cardinality auxiliaries) | variable index | gap #83 |
 | SAT: `sat_limit()` value range, up to `.Machine$integer.max` | count or rounds | tests/testthat/test-sat-soundness.R "limits that do not fit an integer are rejected" (integer.max accepted, 2^31 refused, fractions refused) |
 | SAT: `sat_limit()` behaviour, every name, at the instance's conflict count | conflicts, decisions, ticks, polls, rounds | gap #89 |
-| SAT: `sat_limit()` across `sat_solutions()` | solves | gap #63 |
+| SAT: `sat_limit()` across `sat_solutions()` | solves | tests/testthat/test-sat-enumerate.R "sat_limit() bounds every solve of sat_solutions()" (a conflict limit of 0 stops the second solve as unknown; the limit is consumed afterwards; no limit and a large one enumerate everything) |
 | SAT: `sat_option()` per-option range (CaDiCaL's table) | option value | gap #84 |
 | SAT: cardinality `k`, 0 to `.Machine$integer.max` | literals true | tests/testthat/test-sat-cardinality.R (-1 refused, 0 to n by brute force, n + 1 unsat, integer.max accepted, 2^31 refused) |
 | SAT: auto-encoding threshold, `choose(n, k + 1) <= 64` | clauses | gap #85 |

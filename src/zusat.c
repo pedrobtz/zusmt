@@ -2,6 +2,7 @@
 #include "vendor/cadical/ccadical.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #if !defined(_WIN32)
 #include <fcntl.h>
@@ -44,7 +45,14 @@ typedef struct {
   int last_status;   /* 0 none/invalidated, 10 satisfied, 20 unsatisfied */
   int concludable;   /* 1: a solve or simplify finished, nothing since */
   int constraint_pending; /* 1: a constraint awaits the next solve */
+  unsigned limits_set;    /* bit i: limit_names[i] awaits the next solve */
+  int limit_value[6];     /* its value, as given to ccadical_limit */
 } zusat_handle;
+
+/* The limits sat_limit() accepts, in the order of limits_set's bits. */
+static const char *const limit_names[6] = {
+  "conflicts", "decisions", "preprocessing", "localsearch", "ticks", "terminate"
+};
 
 /* Every handle carries this tag. Without checking it, any external pointer
    -- a registered routine's address, another package's handle -- was read
@@ -348,8 +356,10 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
   ccadical_set_terminate(h->solver, &h->interrupted, terminate_cb);
   int res = ccadical_solve(h->solver);
   ccadical_set_terminate(h->solver, NULL, NULL);
-  /* The solve consumed the constraint, whatever it returned. */
+  /* The solve consumed the constraint and the limits, whatever it returned
+     (CaDiCaL's External::reset_limits). */
   h->constraint_pending = 0;
+  h->limits_set = 0;
 
   if (h->interrupted) {
     /* CaDiCaL has unwound cleanly; now it is safe to longjmp. */
@@ -500,8 +510,38 @@ SEXP zusat_limit(SEXP xptr, SEXP name, SEXP value) {
   /* ccadical_limit drops the bool that says whether the name was known, so
      an unrecognised name is silently ignored and the solve runs unbounded.
      The R layer checks the name before we get here. */
-  ccadical_limit(s, CHAR(STRING_ELT(name, 0)), INTEGER(value)[0]);
+  const char *nm = CHAR(STRING_ELT(name, 0));
+  ccadical_limit(s, nm, INTEGER(value)[0]);
+  /* Recorded, because CaDiCaL forgets limits after every solve and code that
+     solves repeatedly -- sat_solutions() -- has to apply them again (#63). */
+  zusat_handle *h = handle_from(xptr);
+  for (int i = 0; i < 6; i++) {
+    if (strcmp(nm, limit_names[i]) == 0) {
+      h->limits_set |= 1u << i;
+      h->limit_value[i] = INTEGER(value)[0];
+    }
+  }
   return R_NilValue;
+}
+
+/* The limits set since the last solve, as a named integer vector. */
+SEXP zusat_limits_pending(SEXP xptr) {
+  zusat_handle *h = handle_from(xptr);
+  int n = 0;
+  for (int i = 0; i < 6; i++)
+    if (h->limits_set & (1u << i)) n++;
+  SEXP out = PROTECT(Rf_allocVector(INTSXP, n));
+  SEXP names = PROTECT(Rf_allocVector(STRSXP, n));
+  for (int i = 0, k = 0; i < 6; i++) {
+    if (h->limits_set & (1u << i)) {
+      INTEGER(out)[k] = h->limit_value[i];
+      SET_STRING_ELT(names, k, Rf_mkChar(limit_names[i]));
+      k++;
+    }
+  }
+  Rf_setAttrib(out, R_NamesSymbol, names);
+  UNPROTECT(2);
+  return out;
 }
 
 SEXP zusat_constrain(SEXP xptr, SEXP lits) {
@@ -570,6 +610,7 @@ SEXP zusat_simplify(SEXP xptr) {
   int res = ccadical_simplify(h->solver);
   ccadical_set_terminate(h->solver, NULL, NULL);
   h->constraint_pending = 0;
+  h->limits_set = 0;
 
   if (h->interrupted)
     Rf_error("simplify interrupted");
