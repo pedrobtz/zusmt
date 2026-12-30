@@ -61,29 +61,24 @@ jobs:
       # the ubsan leg above runs that set unmodified.
       gcc-ubsan-flags: -fno-sanitize=bounds-strict
       # Two bundled solvers make the build most of the job; the runners have
-      # four cores. CI only: CRAN builds with its own settings.
+      # four cores. CI only: CRAN builds with its own settings. Since
+      # r-actions v1.60.0 this reaches the build in every leg, the ASan
+      # containers' install included.
       env: |
         MAKEFLAGS=-j4
-      # `env` reaches the check step only, and the ASan containers install
-      # the package before it, on one core: 10 and 13 minutes on the move's
-      # first run (zusmt#50), past the pull-request budget. pre-install runs
-      # first in every leg, so MAKEFLAGS set here reaches that install too.
-      pre-install: echo "MAKEFLAGS=-j4" >> "$GITHUB_ENV"
       # ubsan (gcc) took 12.9 minutes on the move's pull request with -j4 and
       # r-actions v1.59.0, over the 10-minute budget; its tests alone run
       # about 6.5 minutes under UBSan. So a pull request runs the clang leg
       # only, and the schedule and a dispatch run both, as zukomp#235 moved
       # its gcc legs. A release needs a green dispatched run (CLAUDE.md, CI).
       ubsan-compilers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["clang", "gcc"]' || '["clang"]' }}
-      # Temporary, as the two jobs below (CLAUDE.md, CI): gcc-asan took 12.0
-      # minutes on zusmt#50 even on four cores, so a pull request runs the
-      # clang-asan container only, and the schedule and a dispatch run both.
+      # gcc-asan took 12.0 minutes on zusmt#50 and 12.7 with r-actions
+      # v1.60.0, both on four cores, so a pull request runs the clang-asan
+      # container only, and the schedule and a dispatch run both (CLAUDE.md,
+      # CI).
       asan-containers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["clang-asan", "gcc-asan"]' || '["clang-asan"]' }}
 
-  # Off pull requests for now: 11.1 minutes on zusmt#50 with -j4, over the
-  # 10-minute budget. The schedule and a dispatch run it (CLAUDE.md, CI).
   valgrind:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
     with:
       # quick skips valgrind; the weekly schedule, a dispatch and a full-ci
@@ -91,11 +86,18 @@ jobs:
       profile: auto
       # The suite solves a pigeonhole instance, and valgrind is ~20-50x.
       timeout-minutes: 90
+      # The whole suite took 11.1 minutes on zusmt#50. A pull request runs
+      # the test files it touches first, for three minutes; the schedule and
+      # a dispatch run the whole suite.
+      pr-test-minutes: 3
       env: |
         MAKEFLAGS=-j4
 
   lto:
     uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
+    with:
+      env: |
+        MAKEFLAGS=-j4
 
   # A pull request runs the wide quick step under a 10-minute budget, past
   # which the check fails red. It holds both halves: zusat's own caller ran
@@ -149,11 +151,11 @@ jobs:
   # system-packages bakes libgmp-dev into a local image derived from it. The
   # image is LLVM 14 with libc++ 14, which is why patch rule 16 exists.
   #
-  # Off pull requests for now: 14.2 minutes on zusmt#50, and rchk.yml has no
-  # way to build in parallel yet (r-actions#179). The schedule and a dispatch
-  # run it (CLAUDE.md, CI).
+  # 14.2 minutes on zusmt#50 building on one core; r-actions v1.60.0's env
+  # input builds it on four (5.8 minutes).
   rchk:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
     with:
       system-packages: libgmp-dev
+      env: |
+        MAKEFLAGS=-j4

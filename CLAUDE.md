@@ -312,20 +312,19 @@ exception is allowed, decided by the maintainer on 2026-12-30: if `ubsan (gcc)` 
 minutes after the parallel build and r-actions v1.59.0, it leaves pull requests and runs on the
 schedule, on dispatch and on the release dispatch only, while `ubsan (clang)` stays on every pull
 request. A release then needs a green dispatched run with the gcc leg, as for gctorture at step 100.
-The exception applies: on the move's pull request (zusmt#50) `ubsan (gcc)` took 12.9 minutes with
-`-j4` and v1.59.0, so `native-checks.yml` sets `ubsan-compilers` to `["clang"]` on a pull request
-and to both on the schedule and a dispatch. The ASan containers install the package before `env`
-applies, so their caller also sets `MAKEFLAGS` through `pre-install`.
 
-Three more jobs are off pull requests **for now**, decided by the maintainer on 2026-12-30: `rchk`
-(14.2 minutes on zusmt#50; `rchk.yml` cannot build in parallel), `valgrind` (11.1) and the
-`gcc-asan` container (12.0). They run on the schedule and on dispatch only; a pull request keeps
-`ubsan (clang)`, `clang-asan`, `lto` and `gctorture`. This is temporary: they return to pull
-requests once an r-actions release gives rchk a parallel build and applies `env` before the ASan
-install (r-actions#179), if they are then under 10 minutes. `ubsan (gcc)` is the standing exception
-above. **A release needs a green dispatched `native-checks` run of all of them** (`ubsan (gcc)`,
-`gcc-asan`, `valgrind`, `rchk`, with gctorture at step 100): `gh workflow run native-checks.yml --ref
-main`.
+Two jobs leave pull requests and run on the schedule and on dispatch only. `ubsan (gcc)` was the
+allowed exception: 12.9 minutes on the move's pull request (zusmt#50), so `native-checks.yml` sets
+`ubsan-compilers` to `["clang"]` on a pull request and to both otherwise. The `gcc-asan` container
+is the other, the remaining exception from the maintainer's temporary decision of 2026-12-30: 12.0
+minutes on zusmt#50 and 12.7 with r-actions v1.60.0, so `asan-containers` is `["clang-asan"]` on a
+pull request and both otherwise. `rchk` and `valgrind` were off pull requests too until r-actions
+v1.60.0 (r-actions#179) let `env` reach every build; they are back, `rchk` building on four cores
+and `valgrind` running three minutes of tests on a pull request (`pr-test-minutes: 3`; the schedule
+and a dispatch run the whole suite). **A release needs a green dispatched `native-checks` run**,
+which runs both gcc legs, valgrind's whole suite and gctorture at step 100: `gh workflow run
+native-checks.yml --ref main`.
+
 `coverage.yml` holds a write token, so it pins r-actions by commit SHA.
 
 The workflow sets `_R_CHECK_BASHISMS_=false` because that check WARNs when `checkbashisms` is simply
