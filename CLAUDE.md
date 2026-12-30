@@ -103,7 +103,22 @@ not only after touching roxygen blocks.
 
 ## Vendored sources
 
-`src/opensmt/` is generated. Never edit it by hand: `tools/vendor/verify` and the `vendor` workflow
+Both trees live under `src/vendor/` (`opensmt/` and `cadical/`), and `src/vendor/PROVENANCE` gives
+each one's upstream, tag, commit, patch script and that script's checksum. `tools/provenance.sh`
+writes it from the manifests and the scripts at every re-vendor, and both verify scripts run
+`tools/provenance.sh --check`.
+
+**An exception to the shared native-code rule, decided by the maintainer on 2026-12-30.** The rule
+asks for local patches as `.patch` files in `tools/patches/`, applied to upstream and checked as
+"upstream plus exactly these patches". Here the patches are two scripts of checked substitutions,
+`tools/patches/opensmt.sh` (OpenSMT's 17 numbered rules) and `tools/patches/cadical.sh`. That is
+deliberate: a rule matches a pattern and fails the re-vendor when it stops matching, where a hunk
+misapplies or rejects on any upstream edit nearby. The check is the same one the rule asks for:
+`tools/vendor/verify` and `tools/vendor/cadical/verify` compare the patched tree with the checksums
+of upstream plus exactly these rules, and PROVENANCE pins each script by checksum. Do not rewrite
+the rules as diffs.
+
+`src/vendor/opensmt/` is generated. Never edit it by hand: `tools/vendor/verify` and the `vendor` workflow
 both exist to catch exactly that, and a hand edit is lost at the next bump.
 
 ```sh
@@ -114,7 +129,7 @@ BISON=/usr/local/opt/bison/bin/bison ./tools/vendor.sh   # macOS system bison is
 
 `tools/vendor.sh` runs three steps after the import, and each matters:
 
-- `tools/patches.sh` rewrites what R forbids — console writes, the system RNG, `exit`/`abort` — onto
+- `tools/patches/opensmt.sh` rewrites what R forbids — console writes, the system RNG, `exit`/`abort` — onto
   the shim in [src/r_compat.h](src/r_compat.h). Every rule asserts it changed something, so a bump
   that moves a call site fails the re-vendor rather than silently leaving it.
 - `tools/objects.sh` regenerates the object list in `src/Makevars.in` **from upstream's
@@ -126,7 +141,7 @@ BISON=/usr/local/opt/bison/bin/bison ./tools/vendor.sh   # macOS system bison is
   change (sizes are `sizeof(Class)` plus the tail), so no `[1]` and no flexible array member.
   After a bump, check with `x86_64-w64-mingw32-g++ -Wall -pedantic -fsyntax-only`.
 - checksums are taken last, over the patched tree, excluding `.o` files — R compiles in place, so a
-  built tree carries objects inside `src/opensmt/`.
+  built tree carries objects inside `src/vendor/opensmt/`.
 
 **Check Windows before pushing.** mingw is LLP64 (`long` is 32 bits, unlike every other platform in
 the matrix) and lacks POSIX headers and functions upstream assumes. Porting v2.9.2 took five CI
@@ -144,7 +159,7 @@ brew install mingw-w64
 round trip of its own.
 
 Re-running on a clean checkout must leave `git status` clean — that is the reproducibility property
-the guard depends on. A PR that changes a file under `src/opensmt/` without changing
+the guard depends on. A PR that changes a file under `src/vendor/opensmt/` without changing
 `tools/vendor/manifest.tsv` and `tools/vendor/checksums.sha256` fails the `vendor` workflow.
 
 ## The SAT half (from `zusat`)
@@ -157,8 +172,7 @@ different results, and have different extras (enumeration, cardinality and DRAT 
 against interpolants and theories). Do not merge them behind one handle.
 
 Layout: `R/sat-*.R`, `tests/testthat/test-sat-*.R` and `helper-sat-*.R`, `src/zusat.c`,
-`src/zusat.h`, `src/zusat_options.cpp`, and the vendored tree in `src/cadical/` (Stage S6 moves it
-to `src/vendor/cadical/`). The `.Call` names (`zusat_*`), the C prefix and the `ZUSAT_*` macros are
+`src/zusat.h`, `src/zusat_options.cpp`, and the vendored tree in `src/vendor/cadical/`. The `.Call` names (`zusat_*`), the C prefix and the `ZUSAT_*` macros are
 internal and keep `zusat`'s names. None clashes with this package's `C_*` routines, and both sets
 are registered in `src/init.cc`.
 
@@ -215,14 +229,14 @@ Windows build through a placeholder that only `configure.win` fills.
 
 **C++20 and `<tuple>`.** `zusat` pinned `CXX17` because at C++20 libstdc++ 12 stops providing
 `std::tuple` to `vivify.cpp` transitively, which broke the `ubuntu-clang` container. One package has
-one `CXX_STD`, and OpenSMT needs C++20, so a rule in `tools/vendor/cadical/patch-for-r.sh` adds
+one `CXX_STD`, and OpenSMT needs C++20, so a rule in `tools/patches/cadical.sh` adds
 `#include <tuple>`. Upstream `rel-3.1.1` adds it itself, and the rule goes in that bump. Only the
 `ubuntu-clang` container shows the error, and it runs only in the full profile. `R-CMD-check.yaml`'s
 `container-makevars` sets `CXX20FLAGS += -U__DEPRECATED` for that container's libstdc++ 12, which
 flags its own `get_temporary_buffer` inside CaDiCaL's `std::stable_sort`. It must be the
 per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD`.
 
-**Vendoring CaDiCaL.** `src/cadical/` is generated. Never edit it by hand.
+**Vendoring CaDiCaL.** `src/vendor/cadical/` is generated. Never edit it by hand.
 
 ```sh
 # bump: pass the new ref, then
@@ -233,10 +247,10 @@ per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD
 `tools/vendor-cadical.sh` copies upstream's `src/` without `cadical.cpp`, `mobical.cpp` (each has a
 `main()`) and `ipasir.cpp`. It takes CaDiCaL's regression instances of at most 8 KB into
 `inst/extdata/cadical/`, with their expected outcomes from upstream's `run.sh`, not from whether a
-`.sol` file exists. Then it runs `tools/vendor/cadical/patch-for-r.sh`, writes
-`src/cadical/objects.mk` (an explicit list, since R CMD check flags `$(wildcard)`), and records
+`.sol` file exists. Then it runs `tools/patches/cadical.sh`, writes
+`src/vendor/cadical/objects.mk` (an explicit list, since R CMD check flags `$(wildcard)`), and records
 `VENDORED`, `manifest.tsv` and `checksums.sha256` under `tools/vendor/cadical/`. The patch script is
-a set of substitutions, as OpenSMT's `tools/patches.sh` is. It reroutes CaDiCaL's stdio writes to
+a set of substitutions, as OpenSMT's `tools/patches/opensmt.sh` is. It reroutes CaDiCaL's stdio writes to
 `Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, compiles out the
 pipe paths, and adds two fixes upstream made in `rel-3.1.1`: `#include <tuple>` in `vivify.cpp`, and
 the two `Flags` bits its constructor leaves unset, which valgrind reports on every clause
@@ -273,9 +287,9 @@ change, `devtools::clean_dll()` first. `R CMD INSTALL --preclean .` is the relia
 - **Sources must be in-tree and self-contained.** CRAN/`R CMD check` builds `src/` with R's own
   toolchain (`Makevars`/`Makevars.win`), not the upstream CMake build. Vendored code is compiled by
   listing its sources, not by invoking CMake at install time; no network access during install.
-- **Keep vendored code unmodified where possible.** Put OpenSMT under a clearly separated
-  subdirectory of `src/`, keep the upstream license and a record of the imported version/commit
-  (`LICENSE.note`, and `src/*/README` or similar), and add it to `.Rbuildignore` only if it must not
+- **Keep vendored code unmodified where possible.** Vendored code lives under `src/vendor/`, with
+  the upstream licence and a record of the imported version and commit (`LICENSE.note`,
+  `src/vendor/PROVENANCE`), and add it to `.Rbuildignore` only if it must not
   ship. Local patches should be few, documented, and reapplicable when the vendored version bumps.
 - **External dependencies are the hard part.** OpenSMT needs C++17 and GMP; anything not bundled must
   be discoverable via `configure`/`configure.win` and declared in `SystemRequirements:` in DESCRIPTION.

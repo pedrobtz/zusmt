@@ -12,8 +12,8 @@
 # Run by tools/vendor.sh, after the import and the parser generation.
 set -eu
 
-here=$(cd "$(dirname "$0")/.." && pwd)
-vendor="${here}/src/opensmt"
+here=$(cd "$(dirname "$0")/../.." && pwd)
+vendor="${here}/src/vendor/opensmt"
 
 [ -d "${vendor}" ] || { echo "ERROR: ${vendor} missing; run tools/vendor.sh" >&2; exit 1; }
 

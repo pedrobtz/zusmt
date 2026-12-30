@@ -53,7 +53,7 @@ own=$(grep -E '^OBJECTS *=' Makevars.in |
   sed 's/^OBJECTS *=//; s/[$][(]OPENSMT_OBJECTS[)]//' |
   tr ' ' '\n' | grep -E '\.o$' | sed 's/\.o$/.cc/')
 vendored=$(sed -n '/^OPENSMT_OBJECTS/,/^# <<</p' Makevars.in |
-  grep -oE 'opensmt/[A-Za-z0-9_/.+-]+\.o' | sed 's/\.o$/.cc/')
+  grep -oE 'vendor/opensmt/[A-Za-z0-9_/.+-]+\.o' | sed 's/\.o$/.cc/')
 sources=$(printf '%s\n%s\n' "${own}" "${vendored}")
 
 echo "==> $(printf '%s\n' "${sources}" | wc -l | tr -d ' ') sources against $(${CXX} --version | head -1)"

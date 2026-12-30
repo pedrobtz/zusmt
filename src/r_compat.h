@@ -6,7 +6,7 @@
 // A library embedded in R may not write to stdout/stderr directly, call the
 // system RNG, or terminate the process -- `R CMD check` checks the shared
 // object for those symbols and CRAN rejects them. Upstream is a command-line
-// solver and does all three. tools/patches.sh rewrites the vendored tree to
+// solver and does all three. tools/patches/opensmt.sh rewrites the vendored tree to
 // use what is declared here, mechanically and reproducibly, so a version bump
 // re-applies the same rules rather than re-deriving them from a check log.
 
@@ -28,7 +28,7 @@
 #  define ZUSMT_PRINTF_FMT(fmt_idx, first_arg)
 #endif
 
-// Declares Rprintf/REprintf, which rule 2 in tools/patches.sh rewrites calls
+// Declares Rprintf/REprintf, which rule 2 in tools/patches/opensmt.sh rewrites calls
 // to. R_ext/Print.h alone does not pull in the Rf_ remapping macros.
 #include <R_ext/Print.h>
 
@@ -82,7 +82,7 @@ bool error_was_reported();
 // destructors would be skipped and the solver's heap left behind. So the
 // search loop asks this instead. interrupt_requested() checks for a *pending*
 // interrupt without delivering it (R_ToplevelExec catches the longjmp), and
-// tools/patches.sh wires it into CoreSMTSolver::okContinue(), so a request
+// tools/patches/opensmt.sh wires it into CoreSMTSolver::okContinue(), so a request
 // ends the search the same way upstream's own stop flag does -- by unwinding
 // normally, through every destructor.
 //

@@ -2,7 +2,7 @@
 
 ## The bundled solver
 
-`src/opensmt/` is **generated**. Do not edit anything under it: `tools/vendor/verify` and the
+`src/vendor/opensmt/` is **generated**. Do not edit anything under it: `tools/vendor/verify` and the
 `vendor` workflow both check it against `tools/vendor/checksums.sha256`, and a hand edit is lost at
 the next version bump anyway.
 
@@ -24,12 +24,12 @@ R CMD INSTALL --preclean .
 Rscript -e 'devtools::test()'
 ```
 
-`tools/vendor.sh` deletes and rebuilds the tree, then applies `tools/patches.sh`, regenerates the
+`tools/vendor.sh` deletes and rebuilds the tree, then applies `tools/patches/opensmt.sh`, regenerates the
 object list and records checksums. Re-running it on a clean checkout must leave `git status` clean.
 
 ### Why the patches exist
 
-`tools/patches.sh` rewrites the upstream sources so they can live inside R. Each rule asserts that it
+`tools/patches/opensmt.sh` rewrites the upstream sources so they can live inside R. Each rule asserts that it
 changed something, so a bump that moves a call site fails loudly rather than silently leaving one
 behind. The rules fall into three groups:
 

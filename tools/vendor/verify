@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check that src/opensmt/ still matches the recorded checksums.
+# Check that src/vendor/opensmt/ still matches the recorded checksums.
 #
 # This catches a hand-edited vendored file in a working tree. It cannot catch
 # an edit whose checksum was re-recorded to match -- reproducibility is a
@@ -24,7 +24,7 @@ trap 'rm -f "${recorded}" "${present}"' EXIT
 awk '{ sub(/^\*/, "", $2); print $2 }' tools/vendor/checksums.sha256 | LC_ALL=C sort > "${recorded}"
 # Same exclusions as tools/vendor.sh: R compiles in place, so a built tree
 # carries .o files that are not part of the import.
-find src/opensmt -type f ! -name '*.o' ! -name '*.so' ! -name '*.dll' ! -name '*.dylib' ! -name '*.a' | LC_ALL=C sort > "${present}"
+find src/vendor/opensmt -type f ! -name '*.o' ! -name '*.so' ! -name '*.dll' ! -name '*.dylib' ! -name '*.a' | LC_ALL=C sort > "${present}"
 
 if ! diff -u "${recorded}" "${present}" > /dev/null; then
   echo "ERROR: the vendored file list does not match tools/vendor/checksums.sha256" >&2
@@ -35,8 +35,11 @@ fi
 if ! shasum -a 256 -c tools/vendor/checksums.sha256 > /dev/null 2>&1; then
   echo "ERROR: vendored files differ from their recorded checksums:" >&2
   shasum -a 256 -c tools/vendor/checksums.sha256 2>/dev/null | grep -v ': OK$' >&2 || true
-  echo "Re-run tools/vendor.sh rather than editing src/opensmt/ by hand." >&2
+  echo "Re-run tools/vendor.sh rather than editing src/vendor/opensmt/ by hand." >&2
   exit 1
 fi
 
-echo "verify: src/opensmt matches the manifest ($(wc -l < "${recorded}" | tr -d ' ') files)"
+# src/vendor/PROVENANCE names this tree's commit and patch script checksum.
+./tools/provenance.sh --check
+
+echo "verify: src/vendor/opensmt matches the manifest ($(wc -l < "${recorded}" | tr -d ' ') files)"

@@ -6,7 +6,7 @@
 // The vendored solver times itself with getrusage(RUSAGE_SELF) from
 // <sys/resource.h>, which mingw does not have -- the header does not exist,
 // so the Windows build fails at the first file that includes Timer.h.
-// tools/patches.sh redirects those includes here.
+// tools/patches/opensmt.sh redirects those includes here.
 
 #if defined(_WIN32)
 

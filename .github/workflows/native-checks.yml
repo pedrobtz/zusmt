@@ -45,7 +45,7 @@ jobs:
       # bounds-strict is outside the `undefined` group CRAN runs. What it adds
       # is instrumentation of flexible array members and the `T data[0]` idiom
       # that precedes them -- which is how MiniSat allocates a clause, and
-      # therefore how most of src/opensmt/ stores its terms:
+      # therefore how most of src/vendor/opensmt/ stores its terms:
       #
       #   union { Lit lit; float act; uint32_t abs; CRef rel; } data[0];
       #

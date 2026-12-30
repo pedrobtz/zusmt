@@ -4,7 +4,7 @@ LICENSE file. LICENSE.note reproduces the licences of both bundled solvers.
 Bundled third-party source
 --------------------------
 
-src/opensmt/ contains the OpenSMT SMT solver, with MiniSat inside it,
+src/vendor/opensmt/ contains the OpenSMT SMT solver, with MiniSat inside it,
 vendored from https://github.com/usi-verification-and-security/opensmt
 (version 2.9.2). Both are distributed under the MIT licence, reproduced in
 LICENSE.note.
@@ -15,13 +15,13 @@ OpenSMT2 -- Copyright (c) 2008 - 2012 Roberto Bruttomesso
                           2024        Tomas Kolarik
 MiniSat  -- Copyright (c) 2003-2006, Niklas Een, Niklas Sorensson
 
-The sources are modified during vendoring by tools/patches.sh, whose
+The sources are modified during vendoring by tools/patches/opensmt.sh, whose
 numbered rules route console output, the random number generator and
 exit/abort calls through R, and fix the upstream defects the package
 depends on. tools/vendor/manifest.tsv and checksums.sha256 record the
 provenance and let the tree be verified against it.
 
-src/cadical/ contains the CaDiCaL SAT solver, vendored from
+src/vendor/cadical/ contains the CaDiCaL SAT solver, vendored from
 https://github.com/arminbiere/cadical (version 3.0.1). CaDiCaL is
 distributed under the MIT licence, reproduced in inst/CADICAL_LICENSE and
 LICENSE.note.
@@ -41,7 +41,7 @@ commit c60730422e758ef1cebe7aeddf2dda31c996bf04.
 The sources are modified during vendoring to suit R: output and fatal paths
 are rerouted to R's C API, the fork/exec compressed-file code is compiled
 out, and vivify.cpp gains the #include <tuple> it relies on.
-tools/vendor/cadical/patch-for-r.sh in the package's source repository
+tools/patches/cadical.sh in the package's source repository
 performs those rewrites and records what each one does;
 tools/vendor/cadical/VENDORED, manifest.tsv and checksums.sha256 there
 record the provenance and let the tree be verified against it. Those files
