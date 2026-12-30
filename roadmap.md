@@ -652,7 +652,7 @@ repository’s callers, which is for the maintainer to decide.
 | Stage | CI | Issue | Pull request | Done |
 |----|----|----|----|----|
 | [S1 — Design](#stage-s1--design) | quick | [\#42](https://github.com/pedrobtz/zusmt/issues/42) | [\#49](https://github.com/pedrobtz/zusmt/pull/49) | 2026-12-30 |
-| [S2 — Move](#stage-s2--move) | full | [\#43](https://github.com/pedrobtz/zusmt/issues/43) | [\#50](https://github.com/pedrobtz/zusmt/pull/50) |  |
+| [S2 — Move](#stage-s2--move) | full | [\#43](https://github.com/pedrobtz/zusmt/issues/43) | [\#50](https://github.com/pedrobtz/zusmt/pull/50) | 2026-12-30 |
 | [S3 — Names](#stage-s3--names) | quick | [\#44](https://github.com/pedrobtz/zusmt/issues/44) |  |  |
 | [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [\#45](https://github.com/pedrobtz/zusmt/issues/45) |  |  |
 | [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [\#46](https://github.com/pedrobtz/zusmt/issues/46) |  |  |
