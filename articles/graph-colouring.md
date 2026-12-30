@@ -105,7 +105,7 @@ colouring_solver <- function(n_colours, edges, n_vertices) {
 
 s <- colouring_solver(3, edges, 10)
 s
-#> <zusmt_sat_solver> cadical-3.0.1
+#> <zusmt_sat_solver> cadical-3.1.1
 #>   variables:      30
 #>   active clauses: 85
 ```
@@ -143,7 +143,7 @@ decode <- function(solver, n_colours, n_vertices) {
 
 colouring <- decode(s, 3, 10)
 colouring
-#>  [1] 3 2 3 2 1 2 3 1 1 2
+#>  [1] 1 2 1 2 3 2 1 3 3 2
 ```
 
 Never trust that without checking it. The encoding could be wrong, the

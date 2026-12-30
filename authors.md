@@ -25,6 +25,9 @@
 - **Tobias Faller**. Copyright holder.  
   Author of the bundled CaDiCaL solver
 
+- **Emil Landbeck**. Copyright holder.  
+  Author of the bundled CaDiCaL solver
+
 ## Citation
 
 Source:

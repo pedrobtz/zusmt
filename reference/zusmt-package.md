@@ -146,3 +146,6 @@ Other contributors:
 
 - Tobias Faller (Author of the bundled CaDiCaL solver) \[copyright
   holder\]
+
+- Emil Landbeck (Author of the bundled CaDiCaL solver) \[copyright
+  holder\]

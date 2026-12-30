@@ -158,7 +158,7 @@ endpoints can take colour <code>c</code>.</p>
 <span></span>
 <span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">colouring_solver</span><span class="op">(</span><span class="fl">3</span>, <span class="va">edges</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">s</span></span>
-<span><span class="co">#&gt; &lt;zusmt_sat_solver&gt; cadical-3.0.1</span></span>
+<span><span class="co">#&gt; &lt;zusmt_sat_solver&gt; cadical-3.1.1</span></span>
 <span><span class="co">#&gt;   variables:      30</span></span>
 <span><span class="co">#&gt;   active clauses: 85</span></span></code></pre></div>
 <p>The variable count in that print is exactly <code>10 * 3 = 30</code>,
@@ -189,7 +189,7 @@ auxiliaries — which is where the next section comes in.</p>
 <span></span>
 <span><span class="va">colouring</span> <span class="op">&lt;-</span> <span class="fu">decode</span><span class="op">(</span><span class="va">s</span>, <span class="fl">3</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">colouring</span></span>
-<span><span class="co">#&gt;  [1] 3 2 3 2 1 2 3 1 1 2</span></span></code></pre></div>
+<span><span class="co">#&gt;  [1] 1 2 1 2 3 2 1 3 3 2</span></span></code></pre></div>
 <p>Never trust that without checking it. The encoding could be wrong,
 the decoding could be wrong, and both failures look like a plausible
 answer:</p>

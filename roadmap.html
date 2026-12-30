@@ -458,8 +458,10 @@
 </tr><tr><td><a href="#stage-s6--vendored-layout">S6 — Vendored layout</a></td>
 <td>quick, then full</td>
 <td><a href="https://github.com/pedrobtz/zusmt/issues/47" class="external-link">#47</a></td>
-<td></td>
-<td></td>
+<td>
+<a href="https://github.com/pedrobtz/zusmt/pull/91" class="external-link">#91</a>, <a href="https://github.com/pedrobtz/zusmt/pull/92" class="external-link">#92</a>
+</td>
+<td>2026-12-30</td>
 </tr><tr><td><a href="#stage-s7--review">S7 — Review</a></td>
 <td>full</td>
 <td><a href="https://github.com/pedrobtz/zusmt/issues/48" class="external-link">#48</a></td>
@@ -515,6 +517,7 @@
 <p>Both trees go under <code>src/vendor/</code>, with <code>src/vendor/PROVENANCE</code> and the substitution scripts in <code>tools/patches/</code>, as decision 3 says, along with the <code>objects.sh</code> and <code>objects.mk</code> paths, <code>vendor.yml</code>’s <code>vendor-dir</code>s and <code>cleanup</code>. Then CaDiCaL <code>rel-3.1.1</code> (<code>zusat#24</code>, transferred) is re-vendored, and the <code>&lt;tuple&gt;</code> rule goes if upstream’s include makes it match nothing.</p>
 <p>Exit: both <code>verify</code> scripts pass; the bump’s full run is green.</p>
 <p>The layout landed in <a href="https://github.com/pedrobtz/zusmt/pull/91" class="external-link">#91</a>: - Both trees were re-vendored at their pinned refs. OpenSMT’s 265 files are byte-identical and only renamed. CaDiCaL’s generated header and object list name the new paths. - The scripts are <code>tools/patches/opensmt.sh</code> and <code>tools/patches/cadical.sh</code> <em>(my call on the names)</em>. - <code>tools/provenance.sh</code> writes <code>src/vendor/PROVENANCE</code>, and both verify scripts check it. - <code>CLAUDE.md</code> records the exception to the native-code rule.</p>
+<p>The bump is <a href="https://github.com/pedrobtz/zusmt/pull/92" class="external-link">#92</a>, CaDiCaL <code>rel-3.1.1</code> (commit <code>601d873</code>): - Upstream now initialises every <code>Flags</code> bit and includes <code>&lt;tuple&gt;</code> in <code>vivify.cpp</code>, so both of those rules refused to run, as designed, and are gone. - Two new rules: - one ends <code>citten.c</code>, which is new in 3.1.1, with a newline, because clang’s <code>-pedantic</code> reported it as <code>-Wnewline-eof</code>; - one adds <code>&lt;time.h&gt;</code> to <code>resources.cpp</code>, whose new <code>clock_gettime</code> path failed to compile under libc++ in the <code>clang23</code> leg. - A third new rule fixes <code>walk.hpp</code>‘s 8-byte <code>ClauseOrBinary</code> on 64-bit Windows, where its <code>static_assert</code> failed on the Windows leg. Upstream tests <code>ULONG_MAX</code> (32 bits on LLP64) for the pointer width, and MinGW lays bit-fields out as MSVC does. The rule tests <code>UINTPTR_MAX</code> and gives each <code>binary</code> bit its neighbours’ type. The MinGW cross-compiler then compiled every CaDiCaL source with no error. - <code>kitten</code> is now <code>citten</code>, and there are four new sources (<code>ddfw.cpp</code>, <code>extprop.cpp</code>, <code>exttoint.cpp</code>, <code>ipasir2.cpp</code>). - Emil Landbeck joins CaDiCaL’s copyright holders and <code>Authors@R</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="stage-s7--review">Stage S7 — Review<a class="anchor" aria-label="anchor" href="#stage-s7--review"></a></h3>
