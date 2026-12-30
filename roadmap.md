@@ -509,7 +509,7 @@ repository's callers, which is for the maintainer to decide.
 | [S1 — Design](#stage-s1--design) | quick | [#42](https://github.com/pedrobtz/zusmt/issues/42) | [#49](https://github.com/pedrobtz/zusmt/pull/49) | 2026-12-30 |
 | [S2 — Move](#stage-s2--move) | full | [#43](https://github.com/pedrobtz/zusmt/issues/43) | [#50](https://github.com/pedrobtz/zusmt/pull/50) | 2026-12-30 |
 | [S3 — Names](#stage-s3--names) | quick | [#44](https://github.com/pedrobtz/zusmt/issues/44) | [#53](https://github.com/pedrobtz/zusmt/pull/53) | 2026-12-30 |
-| [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [#45](https://github.com/pedrobtz/zusmt/issues/45) | | |
+| [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [#45](https://github.com/pedrobtz/zusmt/issues/45) | [#90](https://github.com/pedrobtz/zusmt/pull/90) | 2026-12-30 |
 | [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [#46](https://github.com/pedrobtz/zusmt/issues/46) | | |
 | [S6 — Vendored layout](#stage-s6--vendored-layout) | quick, then full | [#47](https://github.com/pedrobtz/zusmt/issues/47) | | |
 | [S7 — Review](#stage-s7--review) | full | [#48](https://github.com/pedrobtz/zusmt/issues/48) | | |
@@ -588,6 +588,11 @@ there, and `zusat#25` is closed as its duplicate. `zusat#10` closes as done by S
 closes as released and merged into #41.
 
 Exit: `assurance.yml` green; every open `zusat` issue transferred or closed.
+
+Done in [#90](https://github.com/pedrobtz/zusmt/pull/90). The inventory found 34 items: four
+required checks missing (#56 to #59), six bugs (#60 to #65) and 24 tests to write (#66 to #89),
+all labelled and none under #41 *(the maintainer decides which bugs block 0.2.0)*. zusat#24 and
+zusat#25 are #54 and #55; #55 is folded into #31 and closed.
 
 ### Stage S5 — Retire `zusat`
 

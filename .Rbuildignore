@@ -19,3 +19,5 @@
 ## because configure sources tools/gmp.sh.
 ^tools/vendor-cadical\.sh$
 ^tools/vendor/cadical$
+# The assurance file (.agents/assurance.md) is for agents and CI, not users.
+^\.agents$
