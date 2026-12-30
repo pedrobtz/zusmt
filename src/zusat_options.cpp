@@ -6,7 +6,7 @@
 // CaDiCaL also clamps an out-of-range value to the option's bounds without
 // saying so. Its option table holds both facts, but only C++ can read it.
 
-#include "cadical/internal.hpp"
+#include "vendor/cadical/internal.hpp"
 
 extern "C" int zusat_option_range (const char *name, int *lo, int *hi) {
   const CaDiCaL::Option *o = CaDiCaL::Options::has (name);

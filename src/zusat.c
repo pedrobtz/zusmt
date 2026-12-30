@@ -1,5 +1,5 @@
 #include "zusat.h"
-#include "cadical/ccadical.h"
+#include "vendor/cadical/ccadical.h"
 
 #include <stdio.h>
 

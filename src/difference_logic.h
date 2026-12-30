@@ -19,7 +19,7 @@
 //
 //   * by src/solver.cc, before an assertion reaches the solver, so input
 //     outside the logic is refused with an error naming the atom; and
-//   * by the vendored parseRef() itself (patch rule 13 in tools/patches.sh),
+//   * by the vendored parseRef() itself (patch rule 13 in tools/patches/opensmt.sh),
 //     so an atom that somehow got past the first check is an error rather
 //     than a wrong answer.
 //

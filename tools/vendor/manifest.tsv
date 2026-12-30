@@ -4,7 +4,7 @@ commit	34bc1b8870784a12d8e5812e1c99aacad96211c4
 committed	2025-06-16T15:55:02+02:00
 pruned	parallel bin
 patched	R hosting (console output, RNG, process exit), portability (GCC -Wpedantic zero-size arrays, Windows headers, LLP64, POSIX/GNU functions, libgmpxx ABI), interruptibility (the search loop stops on a pending R interrupt), and soundness (the difference-logic solver refuses atoms it cannot read)
-patch_rules	tools/patches.sh sha256=4a223851e2b74a25c12d5e569de40b1a47a0f88df579c3baf25c80e3ff3cd063
+patch_rules	tools/patches/opensmt.sh sha256=1f2d13942eacbd3cd218457ffce4e9af63b1fc7a697c474af4cb85be7ee39d20
 generated	parsers/smt2new/smt2newparser.cc, smt2newparser.hh, smt2newlexer.cc
 bison	bison (GNU Bison) 3.8.2
 flex	flex 2.6.4 Apple(flex-35)

@@ -1,11 +1,11 @@
 #!/bin/sh
-# Re-create src/opensmt/ from upstream OpenSMT at the pinned version.
+# Re-create src/vendor/opensmt/ from upstream OpenSMT at the pinned version.
 #
 # Maintainer-side only: this needs git, bison >= 3.0 and flex >= 2.6, none of
 # which may be required to *install* the package. That is why the generated
 # parser is committed rather than built at install time.
 #
-# Idempotent by construction: it deletes src/opensmt/ and rebuilds it, so
+# Idempotent by construction: it deletes src/vendor/opensmt/ and rebuilds it, so
 # re-running on a clean checkout must leave `git status` clean. If it does
 # not, the vendored tree has been hand-edited -- which is exactly what
 # tools/vendor/verify and the vendor.yml workflow exist to catch.
@@ -30,7 +30,7 @@ BISON="${BISON:-bison}"
 FLEX="${FLEX:-flex}"
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-vendor="${here}/src/opensmt"
+vendor="${here}/src/vendor/opensmt"
 meta="${here}/tools/vendor"
 
 for tool in git "${BISON}" "${FLEX}"; do
@@ -57,7 +57,7 @@ git clone --quiet --depth 1 --branch "${OPENSMT_VERSION}" "${OPENSMT_REPO}" "${t
 sha=$(git -C "${tmp}/osmt" rev-parse HEAD)
 date=$(git -C "${tmp}/osmt" log -1 --format=%cI)
 
-echo "==> importing src/ -> src/opensmt/"
+echo "==> importing src/ -> src/vendor/opensmt/"
 rm -rf "${vendor}"
 mkdir -p "${vendor}"
 (cd "${tmp}/osmt/src" && tar cf - .) | (cd "${vendor}" && tar xf -)
@@ -87,11 +87,11 @@ echo "==> generating the SMT-LIB parser (bison $(${BISON} --version | head -1 | 
 # process termination -- is rewritten here, before the checksums are taken, so
 # the recorded tree is the patched one and verify checks what is compiled.
 echo "==> applying R-hosting patches"
-"${here}/tools/patches.sh"
+"${here}/tools/patches/opensmt.sh"
 
 # Provenance and checksums. checksums.sha256 is what tools/vendor/verify
 # checks and what the vendor.yml workflow requires a PR to update alongside
-# any change under src/opensmt/.
+# any change under src/vendor/opensmt/.
 echo "==> writing provenance and checksums"
 mkdir -p "${meta}"
 {
@@ -100,8 +100,8 @@ mkdir -p "${meta}"
   printf 'commit\t%s\n' "${sha}"
   printf 'committed\t%s\n' "${date}"
   printf 'pruned\t%s\n' "${PRUNE}"
-  printf 'patched\tR hosting (console output, RNG, process exit), portability (Windows headers, LLP64, POSIX/GNU functions, libgmpxx ABI), interruptibility (the search loop stops on a pending R interrupt), and soundness (the difference-logic solver refuses atoms it cannot read)\n'
-  printf 'patch_rules\ttools/patches.sh sha256=%s\n' "$(shasum -a 256 "${here}/tools/patches.sh" | cut -d' ' -f1)"
+  printf 'patched\tR hosting (console output, RNG, process exit), portability (GCC -Wpedantic zero-size arrays, Windows headers, LLP64, POSIX/GNU functions, libgmpxx ABI), interruptibility (the search loop stops on a pending R interrupt), and soundness (the difference-logic solver refuses atoms it cannot read)\n'
+  printf 'patch_rules\ttools/patches/opensmt.sh sha256=%s\n' "$(shasum -a 256 "${here}/tools/patches/opensmt.sh" | cut -d' ' -f1)"
   printf 'generated\tparsers/smt2new/smt2newparser.cc, smt2newparser.hh, smt2newlexer.cc\n'
   printf 'bison\t%s\n' "$("${BISON}" --version | head -1)"
   printf 'flex\t%s\n' "$("${FLEX}" --version)"
@@ -109,14 +109,17 @@ mkdir -p "${meta}"
 } > "${meta}/manifest.tsv"
 
 # Build artifacts are excluded: R compiles in place, so a build leaves .o
-# files inside src/opensmt/, and recording them would make the checksums
+# files inside src/vendor/opensmt/, and recording them would make the checksums
 # depend on whether the tree had been built.
-(cd "${here}" && find src/opensmt -type f ! -name '*.o' ! -name '*.so' ! -name '*.dll' ! -name '*.dylib' ! -name '*.a' | LC_ALL=C sort | xargs shasum -a 256) \
+(cd "${here}" && find src/vendor/opensmt -type f ! -name '*.o' ! -name '*.so' ! -name '*.dll' ! -name '*.dylib' ! -name '*.a' | LC_ALL=C sort | xargs shasum -a 256) \
   > "${meta}/checksums.sha256"
 
 # The build has to follow the tree: a bump that adds or drops a source file
 # must update src/Makevars.in, or the new file silently never gets compiled.
 echo "==> regenerating the object list"
 "${here}/tools/objects.sh"
+
+echo "==> recording the provenance"
+"${here}/tools/provenance.sh"
 
 echo "==> vendored $(find "${vendor}" -type f ! -name '*.o' ! -name '*.so' ! -name '*.dll' ! -name '*.dylib' ! -name '*.a' | wc -l | tr -d ' ') files from ${OPENSMT_VERSION} (${sha})"

@@ -10,8 +10,8 @@ columns as they are.
   test's assertion, not the design's promises. Where a row names an
   oracle, that test compares against something that knows the answer.
 - **Two halves.** "SMT:" rows are OpenSMT's half (`smt_*`, `src/*.cc`,
-  `src/opensmt/`); "SAT:" rows are CaDiCaL's (`sat_*`, `read_dimacs()`,
-  `write_dimacs()`, `src/zusat.c`, `src/cadical/`).
+  `src/vendor/opensmt/`); "SAT:" rows are CaDiCaL's (`sat_*`, `read_dimacs()`,
+  `write_dimacs()`, `src/zusat.c`, `src/vendor/cadical/`).
 - **No external checker runs in CI yet.** No workflow installs drat-trim,
   lrat-check, z3, cvc5 or the cadical binary, so every row that would
   need one is a gap.

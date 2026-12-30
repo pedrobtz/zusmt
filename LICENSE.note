@@ -1,13 +1,14 @@
-The zusmt package bundles third-party sources under src/opensmt/, imported by
-tools/vendor.sh at the version recorded in tools/vendor/manifest.tsv, and
-under src/cadical/, imported by tools/vendor-cadical.sh at the version
+The zusmt package bundles third-party sources under src/vendor/opensmt/,
+imported by tools/vendor.sh at the version recorded in
+tools/vendor/manifest.tsv, and
+under src/vendor/cadical/, imported by tools/vendor-cadical.sh at the version
 recorded in tools/vendor/cadical/manifest.tsv. All three bundled components
 are MIT licensed, as is zusmt itself. Both trees are modified during
-vendoring, by tools/patches.sh and tools/vendor/cadical/patch-for-r.sh, so
+vendoring, by tools/patches/opensmt.sh and tools/patches/cadical.sh, so
 that they write to R's console and raise R errors rather than exiting; see
 inst/COPYRIGHTS.
 
-Files: src/opensmt/**
+Files: src/vendor/opensmt/**
 Origin: https://github.com/usi-verification-and-security/opensmt
 Copyright and license:
 
@@ -37,7 +38,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------
 
-Files: src/opensmt/minisat/**
+Files: src/vendor/opensmt/minisat/**
 Origin: MiniSat, bundled within OpenSMT
 Copyright and license:
 
@@ -64,7 +65,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------
 
-Files: src/cadical/**, inst/extdata/cadical/**
+Files: src/vendor/cadical/**, inst/extdata/cadical/**
 Origin: https://github.com/arminbiere/cadical (version 3.0.1, tag rel-3.0.1)
 Copyright and license (also in inst/CADICAL_LICENSE):
 

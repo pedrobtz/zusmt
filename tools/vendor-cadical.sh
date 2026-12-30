@@ -1,5 +1,5 @@
 #!/bin/sh
-# Vendor CaDiCaL into src/cadical/. Re-run to upgrade.
+# Vendor CaDiCaL into src/vendor/cadical/. Re-run to upgrade.
 #
 # Usage: tools/vendor-cadical.sh [git-ref]
 set -eu
@@ -7,7 +7,7 @@ set -eu
 REF="${1:-rel-3.0.1}"
 REPO="https://github.com/arminbiere/cadical.git"
 PKG_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="$PKG_ROOT/src/cadical"
+DEST="$PKG_ROOT/src/vendor/cadical"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -73,7 +73,7 @@ grep -oE '^[[:space:]]*run [a-zA-Z0-9_.-]+ [0-9]+' "$RUN_SH" |
 
 # Adapt the tree to R's C API (output, fatal paths, no fork/exec) before
 # anything is recorded, so checksums cover exactly what gets compiled.
-( cd "$PKG_ROOT" && ./tools/vendor/cadical/patch-for-r.sh )
+( cd "$PKG_ROOT" && ./tools/patches/cadical.sh )
 
 # R CMD check flags $(wildcard) as a GNU make extension, so emit an explicit
 # object list instead. Regenerated on every re-vendor.
@@ -83,15 +83,15 @@ grep -oE '^[[:space:]]*run [a-zA-Z0-9_.-]+ [0-9]+' "$RUN_SH" |
   printf 'CADICAL_OBJECTS = \\\n'
   for f in "$DEST"/*.cpp "$DEST"/*.c; do
     b="$(basename "$f")"
-    printf '  cadical/%s.o \\\n' "${b%.*}"
+    printf '  vendor/cadical/%s.o \\\n' "${b%.*}"
   done
   echo "  \$(NULL)"
 } > "$DEST/objects.mk"
 
 # Provenance record, written beside the manifest rather than inside
-# src/cadical/.
+# src/vendor/cadical/.
 #
-# The vendor guard treats every path under src/cadical/ as vendored source, and
+# The vendor guard treats every path under src/vendor/cadical/ as vendored source, and
 # this file is not: it is our own description of the tree, not part of it. Kept
 # there, any edit to it read as a source change with stale digests -- including
 # the edit that stopped it changing spuriously. Everything describing the
@@ -104,7 +104,7 @@ grep -oE '^[[:space:]]*run [a-zA-Z0-9_.-]+ [0-9]+' "$RUN_SH" |
 # vendored code: the commit hash pins the upstream state exactly, and ref and
 # version say the rest. It was also the only thing that made a re-vendor of
 # the same ref look like a source change, because the guard in
-# .github/workflows/vendor.yml counts everything under src/cadical/ as
+# .github/workflows/vendor.yml counts everything under src/vendor/cadical/ as
 # source -- so a no-op re-run demanded manifest.tsv and checksums.sha256 be
 # regenerated to record nothing, putting a meaningless diff in the two files
 # whose value is that their diffs mean something.
@@ -118,7 +118,7 @@ ref:     $REF
 commit:  $COMMIT
 
 Regenerate with: tools/vendor-cadical.sh $REF
-Local modifications: applied by tools/vendor/cadical/patch-for-r.sh, which reroutes
+Local modifications: applied by tools/patches/cadical.sh, which reroutes
 CaDiCaL's output and fatal paths to R's C API and compiles out the fork/exec
 pipe code. See that script for what each rewrite does and why. The rest of
 the build is configured via -D flags in src/Makevars.in.
@@ -138,14 +138,16 @@ mkdir -p "$PKG_ROOT/tools/vendor/cadical"
 {
   printf 'name\trepo\tref\tcommit\tversion\tdest\n'
   printf 'cadical\t%s\t%s\t%s\t%s\t%s\n' \
-    "$REPO" "$REF" "$COMMIT" "$VERSION" "src/cadical"
+    "$REPO" "$REF" "$COMMIT" "$VERSION" "src/vendor/cadical"
 } > "$MANIFEST"
 
 # Checksums are recorded over paths relative to the package root and sorted,
 # so the file is reproducible regardless of where the script was run from.
-( cd "$PKG_ROOT" && find src/cadical inst/extdata/cadical -type f \
+( cd "$PKG_ROOT" && find src/vendor/cadical inst/extdata/cadical -type f \
     ! -name 'objects.mk' \
     | LC_ALL=C sort | xargs "$SHA_SUM" ) > "$CHECKSUMS"
 
-echo "Vendored CaDiCaL $VERSION ($COMMIT) into src/cadical/"
+( cd "$PKG_ROOT" && ./tools/provenance.sh )
+
+echo "Vendored CaDiCaL $VERSION ($COMMIT) into src/vendor/cadical/"
 echo "  $(ls "$DEST"/*.cpp | wc -l | tr -d ' ') .cpp, $(ls "$DEST"/*.c | wc -l | tr -d ' ') .c files"
