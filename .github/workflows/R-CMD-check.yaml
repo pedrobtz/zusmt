@@ -14,10 +14,17 @@ name: R-CMD-check
 
 permissions: read-all
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   R-CMD-check:
     uses: pedrobtz/r-actions/.github/workflows/r-cmd-check.yml@v1
     with:
+      # Quick on a pull request (one Ubuntu leg and clang23); the full set,
+      # nold and nosuggests included, weekly, on dispatch and under full-ci.
+      profile: auto
       # nold: R built --disable-long-double, which matters for a package whose
       # model values are rationals converted to doubles.
       nold: true
@@ -41,6 +48,7 @@ jobs:
   # that ships in the tarball.
   configure-scripts:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
