@@ -255,7 +255,8 @@ per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD
 a set of substitutions, as OpenSMT's `tools/patches/opensmt.sh` is. It reroutes CaDiCaL's stdio writes to
 `Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, compiles out the
 pipe paths, adds the `<time.h>` that `resources.cpp` needs for `CLOCK_MONOTONIC` under libc++
-(the `clang23` leg), and ends `citten.c` with the newline `rel-3.1.1` lacks (clang's `-pedantic`
+(the `clang23` leg), fixes `walk.hpp`'s 8-byte `ClauseOrBinary` for 64-bit Windows (an LLP64 test
+and MinGW's MSVC bit-field layout broke its `static_assert`), and ends `citten.c` with the newline `rel-3.1.1` lacks (clang's `-pedantic`
 reports it). Each of those rules refuses to run once upstream has the newline, as the two that `rel-3.1.1` retired
 did (`#include <tuple>` in `vivify.cpp`, and the `Flags` bits valgrind reported, zusat#30). Its
 closing guard

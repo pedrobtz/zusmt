@@ -161,6 +161,33 @@ grep -q '^#include <time.h>$' "$DEST/resources.cpp" || {
   exit 1
 }
 
+# ------------------------------- walk.hpp: ClauseOrBinary on 64-bit Windows
+# rel-3.1.1 packs ClauseOrBinary into 8 bytes with bit-fields and checks it
+# with a static_assert, which fails on 64-bit Windows for two reasons:
+# - it picks its 32-bit layout when ULONG_MAX == UINT_MAX, which is true of
+#   LLP64, where long is 32 bits but pointers are 64;
+# - MinGW lays bit-fields out as MSVC does, starting a new unit whenever the
+#   declared type changes, so `bool binary : 1` beside `unsigned` or
+#   `uintptr_t` fields takes a unit of its own.
+# The rule tests the pointer width instead, and declares each `binary` with
+# its neighbours' type. The layout GCC and clang give elsewhere is unchanged
+# (bit 0 of the first word in both union members, which walk.cpp relies on),
+# and the static_asserts upstream wrote then hold on Windows too. It refuses
+# to run once upstream tests UINTPTR_MAX.
+if grep -q 'UINTPTR_MAX' "$DEST/walk.hpp"; then
+  echo "patch-for-r: walk.hpp already tests UINTPTR_MAX; drop this rule" >&2
+  exit 1
+fi
+perl -0777 -pi -e '
+  s/#if \(\(ULONG_MAX\) == \(UINT_MAX\)\)/#if ((UINTPTR_MAX) == (UINT_MAX))/;
+  s/(struct ClausePtr \{\n      )bool binary : 1;/${1}uintptr_t binary : 1;/;
+  s/(struct TaggedBinary \{\n      )bool binary : 1;/${1}unsigned binary : 1;/;
+' "$DEST/walk.hpp"
+[ "$(grep -c 'UINTPTR_MAX\|uintptr_t binary : 1;\|unsigned binary : 1;' "$DEST/walk.hpp")" -eq 3 ] || {
+  echo "patch-for-r: could not fix ClauseOrBinary's layout in walk.hpp" >&2
+  exit 1
+}
+
 # ------------------------------------------------------------------ guard
 # A substitution that stops matching is how this script fails quietly, so
 # assert the end state instead of trusting the rewrite.

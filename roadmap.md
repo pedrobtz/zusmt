@@ -633,6 +633,7 @@ The bump is [#92](https://github.com/pedrobtz/zusmt/pull/92), CaDiCaL `rel-3.1.1
 - Two new rules:
   - one ends `citten.c`, which is new in 3.1.1, with a newline, because clang's `-pedantic` reported it as `-Wnewline-eof`;
   - one adds `<time.h>` to `resources.cpp`, whose new `clock_gettime` path failed to compile under libc++ in the `clang23` leg.
+- A third new rule fixes `walk.hpp`'s 8-byte `ClauseOrBinary` on 64-bit Windows, where its `static_assert` failed on the Windows leg. Upstream tests `ULONG_MAX` (32 bits on LLP64) for the pointer width, and MinGW lays bit-fields out as MSVC does. The rule tests `UINTPTR_MAX` and gives each `binary` bit its neighbours' type. The MinGW cross-compiler then compiled every CaDiCaL source with no error.
 - `kitten` is now `citten`, and there are four new sources (`ddfw.cpp`, `extprop.cpp`, `exttoint.cpp`, `ipasir2.cpp`).
 - Emil Landbeck joins CaDiCaL's copyright holders and `Authors@R`.
 
