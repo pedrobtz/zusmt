@@ -3,6 +3,7 @@
 #include "util.hpp"
 #include <algorithm>
 #include <limits>
+#include <tuple>
 #include <utility>
 
 namespace CaDiCaL {

@@ -31,7 +31,7 @@ rm -f "$DEST/cadical.cpp" "$DEST/mobical.cpp" "$DEST/ipasir.cpp" "$DEST/ipasir.h
 cp "$TMP/cadical/LICENSE" "$PKG_ROOT/inst/CADICAL_LICENSE"
 
 # ---------------------------------------------------------------- test corpus
-# CaDiCaL's own regression instances, used by tests/testthat/test-corpus.R.
+# CaDiCaL's own regression instances, used by tests/testthat/test-sat-corpus.R.
 #
 # Expected outcomes come from run.sh, which declares each as the solver's exit
 # status: "run <name> 10" is satisfiable, 20 unsatisfiable. Do not infer them
@@ -73,7 +73,7 @@ grep -oE '^[[:space:]]*run [a-zA-Z0-9_.-]+ [0-9]+' "$RUN_SH" |
 
 # Adapt the tree to R's C API (output, fatal paths, no fork/exec) before
 # anything is recorded, so checksums cover exactly what gets compiled.
-( cd "$PKG_ROOT" && ./tools/vendor/patch-for-r.sh )
+( cd "$PKG_ROOT" && ./tools/vendor/cadical/patch-for-r.sh )
 
 # R CMD check flags $(wildcard) as a GNU make extension, so emit an explicit
 # object list instead. Regenerated on every re-vendor.
@@ -95,7 +95,7 @@ grep -oE '^[[:space:]]*run [a-zA-Z0-9_.-]+ [0-9]+' "$RUN_SH" |
 # this file is not: it is our own description of the tree, not part of it. Kept
 # there, any edit to it read as a source change with stale digests -- including
 # the edit that stopped it changing spuriously. Everything describing the
-# vendored tree now lives in tools/vendor/, so the guard's rule is true rather
+# vendored tree now lives in tools/vendor/cadical/, so the guard's rule is true rather
 # than approximately true.
 #
 # Provenance only -- deliberately no date.
@@ -111,17 +111,17 @@ grep -oE '^[[:space:]]*run [a-zA-Z0-9_.-]+ [0-9]+' "$RUN_SH" |
 #
 # Without it, two runs of this script on the same ref produce byte-identical
 # trees, so it can be re-run and diffed to confirm nothing has drifted.
-cat > "$PKG_ROOT/tools/vendor/VENDORED" <<EOT
+cat > "$PKG_ROOT/tools/vendor/cadical/VENDORED" <<EOT
 CaDiCaL vendored from $REPO
 version: $VERSION
 ref:     $REF
 commit:  $COMMIT
 
 Regenerate with: tools/vendor-cadical.sh $REF
-Local modifications: applied by tools/vendor/patch-for-r.sh, which reroutes
+Local modifications: applied by tools/vendor/cadical/patch-for-r.sh, which reroutes
 CaDiCaL's output and fatal paths to R's C API and compiles out the fork/exec
 pipe code. See that script for what each rewrite does and why. The rest of
-the build is configured via -D flags in src/Makevars.
+the build is configured via -D flags in src/Makevars.in.
 EOT
 
 # The vendor guard checks these two files: the manifest says what was
@@ -131,9 +131,9 @@ if command -v sha256sum >/dev/null 2>&1; then SHA_SUM="sha256sum"
 elif command -v shasum >/dev/null 2>&1; then SHA_SUM="shasum -a 256"
 else echo "vendor: no sha256 tool found" >&2; exit 1; fi
 
-MANIFEST="$PKG_ROOT/tools/vendor/manifest.tsv"
-CHECKSUMS="$PKG_ROOT/tools/vendor/checksums.sha256"
-mkdir -p "$PKG_ROOT/tools/vendor"
+MANIFEST="$PKG_ROOT/tools/vendor/cadical/manifest.tsv"
+CHECKSUMS="$PKG_ROOT/tools/vendor/cadical/checksums.sha256"
+mkdir -p "$PKG_ROOT/tools/vendor/cadical"
 
 {
   printf 'name\trepo\tref\tcommit\tversion\tdest\n'

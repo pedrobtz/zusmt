@@ -2,7 +2,8 @@
 # Verify the vendored CaDiCaL tree against its recorded checksums.
 #
 # Run from the package root. Exits non-zero if any vendored file has been
-# added, removed, or edited since tools/vendor-cadical.sh last ran.
+# added, removed, or edited since tools/vendor-cadical.sh last ran. OpenSMT's
+# tree has its own check, tools/vendor/verify.
 set -eu
 
 # Fix the collation for everything below, not just the sorts.
@@ -27,8 +28,8 @@ else
   exit 1
 fi
 
-CHECKSUMS="tools/vendor/checksums.sha256"
-MANIFEST="tools/vendor/manifest.tsv"
+CHECKSUMS="tools/vendor/cadical/checksums.sha256"
+MANIFEST="tools/vendor/cadical/manifest.tsv"
 
 [ -f "$MANIFEST" ]  || { echo "verify: missing $MANIFEST"  >&2; exit 1; }
 [ -f "$CHECKSUMS" ] || { echo "verify: missing $CHECKSUMS" >&2; exit 1; }

@@ -9,6 +9,7 @@ set -eu
 sed -e "s|@GMP_CFLAGS@|${GMP_CFLAGS}|g" \
     -e "s|@GMP_LIBS@|${GMP_LIBS}|g" \
     -e "s|@PTHREAD@|${PTHREAD}|g" \
+    -e "s|@PSAPI@|-lpsapi|g" \
     src/Makevars.in > src/Makevars.win
 
 echo "**  wrote     : src/Makevars.win"
