@@ -27,10 +27,13 @@ test_that("is_std_symbol() keeps out the package's and the solvers' names", {
   # The filter above must not turn a leaked vendored symbol into a pass.
   std <- c("_ZNSt6vectorIiSaIiEE9push_backERKi", "_ZTISt9exception",
            "_ZTSNSt3__112basic_stringIcEE", "_ZNKSt3__16locale4nameEv",
-           "_ZN9__gnu_cxx17__normal_iteratorIPiE", "_ZGVZNSt6localeC1EvE1x")
+           "_ZN9__gnu_cxx17__normal_iteratorIPiE", "_ZGVZNSt6localeC1EvE1x",
+           "_ZNKRSt13move_iteratorIPiE4baseEv", "_ZNRSt8optionalIiE5valueEv",
+           "_ZnwmPv", "_ZnajPv", "_ZdlPvS_", "_ZdaPvS_")
   ours <- c("R_init_zusmt", "_ZN7CaDiCaL6Solver5solveEv",
             "_ZN7opensmt4Logic6mkTermEv", "ccadical_solve", "kitten_init",
-            "osmt_yyparse", "zusat_solve", "_ZTIN7CaDiCaL6SolverE")
+            "osmt_yyparse", "zusat_solve", "_ZTIN7CaDiCaL6SolverE",
+            "_ZNKR7CaDiCaL6Solver5stateEv", "_Znwm", "_ZdlPv", "_ZdlPvm")
   expect_true(all(is_std_symbol(std)))
   expect_false(any(is_std_symbol(ours)))
 })

@@ -64,6 +64,17 @@ jobs:
       # four cores. CI only: CRAN builds with its own settings.
       env: |
         MAKEFLAGS=-j4
+      # `env` reaches the check step only, and the ASan containers install
+      # the package before it, on one core: 10 and 13 minutes on the move's
+      # first run (zusmt#50), past the pull-request budget. pre-install runs
+      # first in every leg, so MAKEFLAGS set here reaches that install too.
+      pre-install: echo "MAKEFLAGS=-j4" >> "$GITHUB_ENV"
+      # ubsan (gcc) took 12.9 minutes on the move's pull request with -j4 and
+      # r-actions v1.59.0, over the 10-minute budget; its tests alone run
+      # about 6.5 minutes under UBSan. So a pull request runs the clang leg
+      # only, and the schedule and a dispatch run both, as zukomp#235 moved
+      # its gcc legs. A release needs a green dispatched run (CLAUDE.md, CI).
+      ubsan-compilers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["clang", "gcc"]' || '["clang"]' }}
 
   valgrind:
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1

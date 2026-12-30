@@ -475,21 +475,31 @@ estimates are measured again in Stage S2, which records what it found here.
 <!-- markdownlint-disable MD013 -->
 | Pull-request job | `zusmt` today | `zusat` today | Merged, as is (estimate) | Merged, `-j4` and r-actions v1.59 (estimate) | Merged, measured (S2) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `R-CMD-check / ubuntu-latest (release)` | 8.7 | 3.7 | 11.5 | 6 | |
-| `R-CMD-check / clang23` | 9.8 | 4.6 | 12 | 7 to 8 | |
-| `sanitizers / ubsan (gcc)` | 19.8 | — | 26 | 11 to 12 | |
-| `sanitizers / ubsan (clang)` | 11.8 | — | 15.5 | 7 | |
-| `lto / lto` | 6.7 | — | 9.5 | 9.5 (no `env` input) | |
-| `rchk / rchk` | 5.5 | 4.2 | 8.5 | 8.5 (no `env` input) | |
-| `gctorture / gctorture` (quick) | 2.8 | 9.3 (step 100) | 5 | 5 | |
-| `coverage / native` | 3.9 | — | 5.5 | 5.5 | |
-| `R-CMD-check / windows-latest` (`full-ci`) | 10.5 | 4.3 | 13.5 | 7 | |
+| `R-CMD-check / ubuntu-latest (release)` | 8.7 | 3.7 | 11.5 | 6 | 5.0 |
+| `R-CMD-check / clang23` | 9.8 | 4.6 | 12 | 7 to 8 | 7.4 |
+| `sanitizers / ubsan (gcc)` | 19.8 | — | 26 | 11 to 12 | 12.9: decision 4 applies |
+| `sanitizers / ubsan (clang)` | 11.8 | — | 15.5 | 7 | 5.7 |
+| `lto / lto` | 6.7 | — | 9.5 | 9.5 (no `env` input) | 11.2 |
+| `rchk / rchk` | 5.5 | 4.2 | 8.5 | 8.5 (no `env` input) | 14.2 |
+| `gctorture / gctorture` (quick) | 2.8 | 9.3 (step 100) | 5 | 5 | 2.8 (failed at `test-abi.R`) |
+| `coverage / native` | 3.9 | — | 5.5 | 5.5 | 5.8 |
+| `R-CMD-check / windows-latest` (`full-ci`) | 10.5 | 4.3 | 13.5 | 7 | 10.3 |
+| `sanitizers / asan (gcc-asan)` (`full-ci`) | 18.1 | — | — | — | 15.1: stopped, install 13 on one core |
+| `sanitizers / asan (clang-asan)` (`full-ci`) | 11.2 | — | — | — | 15.1: stopped, install 10 on one core |
+| `valgrind / valgrind` (`full-ci`) | 8.8 | — | — | — | 13.8 |
 <!-- markdownlint-enable MD013 -->
 
 The levers, in order: `MAKEFLAGS=-j4` through the `env` input of `r-cmd-check.yml`,
 `sanitizers.yml`, `gctorture.yml` and (since v1.59.0) `coverage.yml`; r-actions v1.59.0's single
 UBSan build and pull-request budgets; and only then decision 4. `lto.yml` and `rchk.yml` have no
 `env` input yet (r-actions#179).
+
+Measured on the move's first run, zusmt#50 (native-checks run 52769449547, R-CMD-check run
+52769449577). "Today" for the ASan and valgrind rows is the dispatch on `main` just before it
+(run 52765505335), which has no pull-request budget. The ASan containers install the package
+before `env` applies, so they built on one core; their caller now sets `MAKEFLAGS` through
+`pre-install`. `lto`, `rchk`, valgrind and Windows are over 10 minutes with no lever left in this
+repository's callers, which is for the maintainer to decide.
 
 **Stages.**
 

@@ -24,7 +24,15 @@ exported_symbols <- function(path) {
 # libstdc++ declares namespace std with default visibility, so instantiations
 # of its templates are exported, and libc++ keeps some typeinfo visible on
 # purpose. They are the standard library's names, not the package's or the
-# solvers'.
+# solvers'. A member function may carry cv- and ref-qualifiers before the
+# namespace (`_ZNKRSt13move_iterator...`, `_ZNRSt8optional...`).
+#
+# The placement forms of operator new and delete (`_ZnwmPv`, `_ZdlPvS_`) are
+# <new>'s inline definitions, emitted out of line by an unoptimised build such
+# as `devtools::load_all()`'s. Only those: the replaceable forms (`_Znwm`,
+# `_ZdlPv`) would mean the package replaced the global allocator, which is
+# not the standard library's name, so they still fail the test.
 is_std_symbol <- function(syms) {
-  grepl("^_Z(GV)?(T[ISVT]|Z)?N?K?(St|9__gnu_cxx)", syms)
+  grepl("^_Z(GV)?(T[ISVT]|Z)?N?[rVK]*[RO]?(St|9__gnu_cxx)", syms) |
+    grepl("^_Zn[wa][mj]Pv$|^_Zd[la]PvS_$", syms)
 }

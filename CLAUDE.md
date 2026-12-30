@@ -312,7 +312,10 @@ exception is allowed, decided by the maintainer on 2026-12-30: if `ubsan (gcc)` 
 minutes after the parallel build and r-actions v1.59.0, it leaves pull requests and runs on the
 schedule, on dispatch and on the release dispatch only, while `ubsan (clang)` stays on every pull
 request. A release then needs a green dispatched run with the gcc leg, as for gctorture at step 100.
-Stage S2 measures it and records here whether the exception applies.
+The exception applies: on the move's pull request (zusmt#50) `ubsan (gcc)` took 12.9 minutes with
+`-j4` and v1.59.0, so `native-checks.yml` sets `ubsan-compilers` to `["clang"]` on a pull request
+and to both on the schedule and a dispatch. The ASan containers install the package before `env`
+applies, so their caller also sets `MAKEFLAGS` through `pre-install`.
 `coverage.yml` holds a write token, so it pins r-actions by commit SHA.
 
 The workflow sets `_R_CHECK_BASHISMS_=false` because that check WARNs when `checkbashisms` is simply
