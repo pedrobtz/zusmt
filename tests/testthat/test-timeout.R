@@ -89,3 +89,16 @@ test_that("timeout rejects values that cannot mean a deadline", {
 
   expect_identical(smt_check(s, timeout = Inf), "sat")
 })
+
+test_that("a finite timeout too large for the clock is no deadline (#61)", {
+  # steady_clock counts int64 nanoseconds, so a timeout above 2^63 ns (about
+  # 9.22e9 seconds) overflowed the conversion and the deadline lay in the
+  # past: the 7-into-6 pigeonhole came back "unknown" with a timeout warning.
+  edge <- 2^63 / 1e9
+  for (timeout in c(1e9, edge * 0.999, edge * 1.001, 1e10, 1e300, .Machine$double.xmax)) {
+    s <- smt_solver("QF_UF")
+    solver_assert_pigeonhole(s$ptr, 6L)
+    expect_silent(result <- smt_check(s, timeout = timeout))
+    expect_identical(result, "unsat", info = format(timeout))
+  }
+})

@@ -90,6 +90,15 @@ jobs:
       # the test files it touches first, for three minutes; the schedule and
       # a dispatch run the whole suite.
       pr-test-minutes: 3
+      # The default, plus --child-silent-after-fork: test-sat-proof.R forks
+      # (#60), and valgrind reported each child's inherited heap (CaDiCaL's
+      # solvers, cli's thread, glibc's environment) as "possibly lost", none
+      # of it leaked; zuregex does the same. The children end by SIGKILL, so
+      # valgrind runs no glibc cleanup in them: see in_fork() and
+      # pedrobtz/r-actions#189.
+      valgrind-opts: >-
+        --leak-check=full --track-origins=yes --num-callers=30
+        --child-silent-after-fork=yes
       env: |
         MAKEFLAGS=-j4
 

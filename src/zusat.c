@@ -2,6 +2,12 @@
 #include "vendor/cadical/ccadical.h"
 
 #include <stdio.h>
+#include <string.h>
+
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Solver handle                                                       */
@@ -33,12 +39,20 @@ typedef struct {
   CCaDiCaL *solver;
   FILE *proof;       /* non-NULL: we own this handle and must fclose it */
   int proof_traced;  /* 1: CaDiCaL is tracing to it, close its side first */
+  long proof_pid;    /* the process that opened `proof`; see proof_foreign() */
   int interrupted;   /* address handed to ccadical_set_terminate */
   int configuring;   /* 1 until the first clause, constraint or solve */
   int last_status;   /* 0 none/invalidated, 10 satisfied, 20 unsatisfied */
   int concludable;   /* 1: a solve or simplify finished, nothing since */
   int constraint_pending; /* 1: a constraint awaits the next solve */
+  unsigned limits_set;    /* bit i: limit_names[i] awaits the next solve */
+  int limit_value[6];     /* its value, as given to ccadical_limit */
 } zusat_handle;
+
+/* The limits sat_limit() accepts, in the order of limits_set's bits. */
+static const char *const limit_names[6] = {
+  "conflicts", "decisions", "preprocessing", "localsearch", "ticks", "terminate"
+};
 
 /* Every handle carries this tag. Without checking it, any external pointer
    -- a registered routine's address, another package's handle -- was read
@@ -73,9 +87,71 @@ static CCaDiCaL *solver_from(SEXP xptr) {
   return handle_from(xptr)->solver;
 }
 
+/* ------------------------------------------------------------------ */
+/* Fork                                                                */
+/*                                                                     */
+/* The proof FILE* is the one thing a handle owns that a forked child  */
+/* shares with its parent: the descriptor, and a copy of the parent's  */
+/* unflushed buffer. Whatever the child writes or flushes lands in the */
+/* parent's proof, so a child that collected the solver used to write  */
+/* the buffered steps a second time and leave a proof no checker       */
+/* accepts (#60). So the proof belongs to the process that opened it,  */
+/* as siblings' handles belong to theirs: in any other process, calls  */
+/* that could write a step or close the file are refused, and the      */
+/* finalizer abandons the stream rather than flushing it. Windows has  */
+/* no fork(), and every process there is the owner.                    */
+
+static long current_pid(void) {
+#if defined(_WIN32)
+  return 0;
+#else
+  return (long) getpid();
+#endif
+}
+
+static int proof_foreign(const zusat_handle *h) {
+  return h->proof != NULL && h->proof_pid != current_pid();
+}
+
+/* For every call that can make CaDiCaL write a proof step (adding,
+   constraining, declaring variables, solving, simplifying, concluding) or
+   close the proof. */
+static void check_proof_owner(const zusat_handle *h) {
+  if (proof_foreign(h))
+    Rf_error("this solver is tracing a proof for process %ld, and this is a "
+             "forked process (%ld): writing to the proof or closing it here "
+             "would corrupt the parent's. Use the solver in the process that "
+             "started the proof, or create a new one here",
+             h->proof_pid, current_pid());
+}
+
+/* Gives up a foreign process's copy of the proof stream without writing
+   it. The descriptor is pointed at /dev/null first, so the buffer the fork
+   copied goes nowhere even if this process later flushes every stream
+   (exit() does); then the FILE is closed. Without /dev/null it is left
+   open, unflushed: a leak in a child, not a corrupt proof. */
+static void abandon_proof(zusat_handle *h) {
+#if !defined(_WIN32)
+  int sink = open("/dev/null", O_WRONLY);
+  if (sink >= 0) {
+    int redirected = dup2(sink, fileno(h->proof)) >= 0;
+    close(sink);
+    if (redirected)
+      fclose(h->proof);
+  }
+#endif
+  h->proof = NULL;
+  h->proof_traced = 0;
+}
+
 static void zusat_finalize(SEXP xptr) {
   zusat_handle *h = (zusat_handle *) R_ExternalPtrAddr(xptr);
   if (h != NULL) {
+    /* In a fork, neither CaDiCaL's side nor fclose: both would write the
+       parent's buffered steps to its file. Releasing the solver writes
+       nothing to the proof (its tracer does not own the FILE). */
+    if (proof_foreign(h))
+      abandon_proof(h);
     if (h->proof != NULL) {
       /* Flush CaDiCaL's side first, or the tail of the proof is lost. Only
          if it actually started tracing: close_proof_trace requires a live
@@ -171,6 +247,7 @@ SEXP zusat_trace_proof(SEXP xptr, SEXP path) {
      still closes the file instead of leaking the descriptor. */
   h->proof = f;
   h->proof_traced = 0;
+  h->proof_pid = current_pid();
   if (!ccadical_trace_proof(h->solver, f, file)) {
     h->proof = NULL;
     fclose(f);
@@ -184,6 +261,7 @@ SEXP zusat_close_proof(SEXP xptr) {
   zusat_handle *h = handle_from(xptr);
   if (h->proof == NULL)
     Rf_error("this solver is not tracing a proof");
+  check_proof_owner(h);
   if (h->proof_traced)
     ccadical_close_proof(h->solver);
   fclose(h->proof);
@@ -203,6 +281,7 @@ SEXP zusat_conclude(SEXP xptr) {
   if (!h->concludable)
     Rf_error("no solve to conclude: call sat_solve() first, and conclude "
              "before adding clauses or constraints");
+  check_proof_owner(h);
   ccadical_conclude(h->solver);
   return R_NilValue;
 }
@@ -246,6 +325,7 @@ SEXP zusat_add_clause(SEXP xptr, SEXP lits) {
   R_xlen_t n = XLENGTH(lits);
   const int *p = INTEGER(lits);
   check_lits(p, n);
+  check_proof_owner(h);
 
   invalidate(h);
   for (R_xlen_t i = 0; i < n; i++)
@@ -266,6 +346,7 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
   R_xlen_t na = XLENGTH(assumptions);
   const int *ap = INTEGER(assumptions);
   check_lits(ap, na);
+  check_proof_owner(h);
 
   invalidate(h);
   for (R_xlen_t i = 0; i < na; i++)
@@ -275,8 +356,10 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
   ccadical_set_terminate(h->solver, &h->interrupted, terminate_cb);
   int res = ccadical_solve(h->solver);
   ccadical_set_terminate(h->solver, NULL, NULL);
-  /* The solve consumed the constraint, whatever it returned. */
+  /* The solve consumed the constraint and the limits, whatever it returned
+     (CaDiCaL's External::reset_limits). */
   h->constraint_pending = 0;
+  h->limits_set = 0;
 
   if (h->interrupted) {
     /* CaDiCaL has unwound cleanly; now it is safe to longjmp. */
@@ -427,8 +510,38 @@ SEXP zusat_limit(SEXP xptr, SEXP name, SEXP value) {
   /* ccadical_limit drops the bool that says whether the name was known, so
      an unrecognised name is silently ignored and the solve runs unbounded.
      The R layer checks the name before we get here. */
-  ccadical_limit(s, CHAR(STRING_ELT(name, 0)), INTEGER(value)[0]);
+  const char *nm = CHAR(STRING_ELT(name, 0));
+  ccadical_limit(s, nm, INTEGER(value)[0]);
+  /* Recorded, because CaDiCaL forgets limits after every solve and code that
+     solves repeatedly -- sat_solutions() -- has to apply them again (#63). */
+  zusat_handle *h = handle_from(xptr);
+  for (int i = 0; i < 6; i++) {
+    if (strcmp(nm, limit_names[i]) == 0) {
+      h->limits_set |= 1u << i;
+      h->limit_value[i] = INTEGER(value)[0];
+    }
+  }
   return R_NilValue;
+}
+
+/* The limits set since the last solve, as a named integer vector. */
+SEXP zusat_limits_pending(SEXP xptr) {
+  zusat_handle *h = handle_from(xptr);
+  int n = 0;
+  for (int i = 0; i < 6; i++)
+    if (h->limits_set & (1u << i)) n++;
+  SEXP out = PROTECT(Rf_allocVector(INTSXP, n));
+  SEXP names = PROTECT(Rf_allocVector(STRSXP, n));
+  for (int i = 0, k = 0; i < 6; i++) {
+    if (h->limits_set & (1u << i)) {
+      INTEGER(out)[k] = h->limit_value[i];
+      SET_STRING_ELT(names, k, Rf_mkChar(limit_names[i]));
+      k++;
+    }
+  }
+  Rf_setAttrib(out, R_NamesSymbol, names);
+  UNPROTECT(2);
+  return out;
 }
 
 SEXP zusat_constrain(SEXP xptr, SEXP lits) {
@@ -439,6 +552,7 @@ SEXP zusat_constrain(SEXP xptr, SEXP lits) {
   R_xlen_t n = XLENGTH(lits);
   const int *p = INTEGER(lits);
   check_lits(p, n);
+  check_proof_owner(h);
 
   invalidate(h);
   for (R_xlen_t i = 0; i < n; i++)
@@ -489,12 +603,14 @@ SEXP zusat_simplify(SEXP xptr) {
 
   /* Inprocessing polls the terminator from two dozen modules, so a long
      simplify is interruptible on the same terms as a solve. */
+  check_proof_owner(h);
   invalidate(h);
   h->interrupted = 0;
   ccadical_set_terminate(h->solver, &h->interrupted, terminate_cb);
   int res = ccadical_simplify(h->solver);
   ccadical_set_terminate(h->solver, NULL, NULL);
   h->constraint_pending = 0;
+  h->limits_set = 0;
 
   if (h->interrupted)
     Rf_error("simplify interrupted");
@@ -530,6 +646,7 @@ SEXP zusat_reserve(SEXP xptr, SEXP n) {
     Rf_error("number of variables must be between 0 and %d", ZUSAT_MAX_VAR);
   int have = ccadical_vars(h->solver);
   if (want > have) {
+    check_proof_owner(h);
     invalidate(h);
     ccadical_declare_more_variables(h->solver, want - have);
   }

@@ -251,3 +251,74 @@ test_that("drat-trim verifies a real refutation", {
   # trimws(): current drat-trim starts each status line with a carriage return
   expect_true(any(grepl("^s VERIFIED", trimws(out))))
 })
+
+test_that("a forked child that collects a tracing solver leaves the proof intact (#60)", {
+  skip_on_os("windows") # no fork()
+  # The child inherits the parent's unflushed proof buffer. Before the fix its
+  # finalizer fclose()d it, writing those bytes to the shared file, and the
+  # parent's own close wrote them again: 552 bytes became 1104.
+  traced <- function(path) {
+    s <- sat_solver()
+    sat_trace_proof(s, path)
+    sat_add(s, pigeonhole_formula(5, 4))
+    expect_equal(sat_status(sat_solve(s)), "unsat")
+    s
+  }
+  reference <- tempfile(fileext = ".drat")
+  sat_close_proof(traced(reference))
+  expected <- readBin(reference, "raw", file.size(reference))
+  expect_gt(length(expected), 0L)
+
+  path <- tempfile(fileext = ".drat")
+  s <- traced(path)
+  expect_identical(
+    in_fork({
+      rm(s)
+      gc()
+      "collected"
+    }),
+    "collected"
+  )
+  sat_close_proof(s)
+  expect_identical(readBin(path, "raw", file.size(path) + 1L), expected)
+})
+
+test_that("a forked child cannot write to or close the parent's proof (#60)", {
+  skip_on_os("windows") # no fork()
+  # What a call does in a forked child: "ran", or its error message.
+  in_child <- function(expr) {
+    in_fork({
+      force(expr)
+      "ran"
+    })
+  }
+  reference <- tempfile(fileext = ".drat")
+  r <- sat_solver()
+  sat_trace_proof(r, reference)
+  sat_add(r, pigeonhole_formula(5, 4))
+  sat_solve(r)
+  sat_close_proof(r)
+
+  path <- tempfile(fileext = ".drat")
+  s <- sat_solver()
+  sat_trace_proof(s, path)
+  sat_add(s, pigeonhole_formula(5, 4))
+
+  # Each call that could write proof steps, or close the file, is refused.
+  expect_match(in_child(sat_close_proof(s)), "forked")
+  expect_match(in_child(sat_solve(s)), "forked")
+  expect_match(in_child(sat_add(s, c(1, 2))), "forked")
+  expect_match(in_child(sat_simplify(s)), "forked")
+
+  # The parent's proof is untouched, and is the unforked run's.
+  expect_equal(sat_status(sat_solve(s)), "unsat")
+  sat_close_proof(s)
+  expect_identical(
+    readBin(path, "raw", file.size(path) + 1L),
+    readBin(reference, "raw", file.size(reference))
+  )
+
+  # The other side: a solver that is not tracing works in a child as before.
+  free <- sat_solver(list(c(1, 2)))
+  expect_identical(in_child(stopifnot(sat_is_sat(sat_solve(free)))), "ran")
+})

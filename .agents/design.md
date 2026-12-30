@@ -61,3 +61,60 @@ a 20,000-long chain of `define-fun`s, each three levels deep, crashed
   memory while freeing a tree calls `std::terminate`.
 - The recursion sites must be re-audited at each OpenSMT bump. A new
   recursive function needs a line in rule 18.
+
+## A tracing SAT solver in a forked process
+
+Settled on 30 December 2026 by #60.
+
+A proof file belongs to the process that called `sat_trace_proof()`. The
+handle records that process's id. In any other process, which on Unix means
+a fork, every call that could write a proof step or close the file is an
+error: `sat_add()`, `sat_solve()`, `sat_simplify()`, `sat_constrain()`,
+`sat_reserve()` when it declares variables, `sat_conclude()` and
+`sat_close_proof()`. The finalizer gives the child's copy of the stream up
+without writing it: it points the descriptor at `/dev/null`, then closes the
+`FILE`, so neither `fclose` nor an `exit()` that flushes every stream can
+write the parent's buffered steps a second time. If `/dev/null` cannot be
+opened, the stream is left open and unflushed, a leak in the child rather
+than a corrupt proof.
+
+This is the owner guard the sibling packages use: mdbx and zuhttp also
+abandon, and refuse to use, what a foreign process inherited. Refusing
+in the child, rather than letting it solve without a proof, keeps the
+contract of `sat_trace_proof()`: every step of a traced solver is in the
+proof. A solver that is not tracing owns no OS resource, so it works in a
+child as before; the SMT handle owns none either, so it needs no guard.
+Windows has no `fork()`, and there every process is the owner.
+
+## A timeout beyond the clock
+
+Settled on 30 December 2026 by #61.
+
+`smt_check()` measures its `timeout` on `std::chrono::steady_clock`, whose
+range ends about 9.22e9 seconds (292 years) from its epoch. A finite
+timeout that does not fit in what is left of that range, less a second of
+margin, sets no deadline, as `Inf` does. It is not an error: the caller
+asked for a bound no solve can reach, and an error would break code that
+passes a large number to mean "no limit". The R side's validation
+(positive, not NA) is unchanged.
+
+## Limits across an enumeration
+
+Settled on 30 December 2026 by #63. The issue left the choice open, so this
+one is the implementer's call, made from what the documentation promised.
+
+`sat_limit()` sets a limit for the next solve, and `sat_solutions()` solves
+once per model. The limits pending when `sat_solutions()` is called now
+bound each of its solves, each with the full budget, not the enumeration
+as a whole. The handle records each limit as it is set, and
+`sat_solutions()` applies them again before every solve. A solve that
+reaches a limit ends the enumeration with `stopped = "unknown"` and
+`complete = FALSE`, as an `"unknown"` does already. The limits are consumed
+by the enumeration, so the next `sat_solve()` is unbounded.
+
+Per solve, because the documentation says limits last one solve and
+CaDiCaL's limits are themselves per solve. A total budget would need zusmt
+to charge each solve's work against it, and a limit would then mean one
+thing to `sat_solve()` and another to `sat_solutions()`. Refusing a limit
+before an enumeration, as a pending constraint is refused, would break code
+that sets one today.

@@ -25,6 +25,10 @@ sat_limits <- c(
 #' Like assumptions, limits are consumed by the next [sat_solve()] and are not
 #' retained afterwards. Set them again before each call.
 #'
+#' [sat_solutions()] solves once per model, and applies the limits pending
+#' when it is called to every one of those solves, each with the full budget.
+#' They are consumed by the enumeration as a whole.
+#'
 #' @param solver A `zusmt_sat_solver`.
 #' @section Values:
 #'

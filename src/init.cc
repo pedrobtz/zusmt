@@ -76,6 +76,7 @@ static R_CallMethodDef const CallEntries[] = {
     {"zusat_option_bounds", (DL_FUNC) &zusat_option_bounds, 1},
     {"zusat_constraint_pending", (DL_FUNC) &zusat_constraint_pending, 1},
     {"zusat_reserve", (DL_FUNC) &zusat_reserve, 2},
+    {"zusat_limits_pending", (DL_FUNC) &zusat_limits_pending, 1},
     {NULL, NULL, 0}
 };
 

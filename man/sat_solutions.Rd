@@ -50,7 +50,11 @@ enumeration.}
 model must satisfy. It is applied to each solve of the enumeration and
 is not retained afterwards. A constraint already set on the solver with
 \code{\link[=sat_constrain]{sat_constrain()}} would cover only the first solve, so enumerating while
-one is pending is an error.}
+one is pending is an error.
+
+Limits set with \code{\link[=sat_limit]{sat_limit()}} before the call bound each solve of the
+enumeration, each with the full budget, and are not retained afterwards.
+A solve that reaches one ends the enumeration as incomplete.}
 
 \item{...}{Passed to methods.}
 }
