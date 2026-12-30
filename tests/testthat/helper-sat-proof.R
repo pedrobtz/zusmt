@@ -10,9 +10,10 @@ drat_trim <- function() {
 # message. The child saves the value to a file and ends with SIGKILL instead
 # of returning through mcexit(). Under valgrind, a child that exits runs
 # glibc's cleanup, and that rewinds the R script the parent is still
-# reading (pedrobtz/r-actions#189). mcexit() ends in _exit(), so neither
-# way flushes or closes anything in the child, and the tests see the same
-# child either way.
+# reading (pedrobtz/r-actions#189); a killed one does not. mcexit() ends in
+# _exit(), so neither way flushes or closes anything in the child, and the
+# tests see the same child either way. The valgrind job silences the
+# children's own reports (native-checks.yml).
 in_fork <- function(expr) {
   out <- tempfile(fileext = ".rds")
   on.exit(unlink(out))
