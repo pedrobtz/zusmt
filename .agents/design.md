@@ -85,3 +85,15 @@ contract of `sat_trace_proof()`: every step of a traced solver is in the
 proof. A solver that is not tracing owns no OS resource, so it works in a
 child as before; the SMT handle owns none either, so it needs no guard.
 Windows has no `fork()`, and there every process is the owner.
+
+## A timeout beyond the clock
+
+Settled on 30 December 2026 by #61.
+
+`smt_check()` measures its `timeout` on `std::chrono::steady_clock`, whose
+range ends about 9.22e9 seconds (292 years) from its epoch. A finite
+timeout that does not fit in what is left of that range, less a second of
+margin, sets no deadline, as `Inf` does. It is not an error: the caller
+asked for a bound no solve can reach, and an error would break code that
+passes a large number to mean "no limit". The R side's validation
+(positive, not NA) is unchanged.

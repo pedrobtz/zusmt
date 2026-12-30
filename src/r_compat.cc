@@ -198,12 +198,25 @@ Deadline & deadline_state() {
 }  // namespace
 
 void zusmt::set_deadline(double seconds) {
+    using clock = std::chrono::steady_clock;
     Deadline & state = deadline_state();
-    state.at = std::chrono::steady_clock::now() +
-               std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                   std::chrono::duration<double>(seconds));
-    state.armed = true;
     state.reached = false;
+
+    // steady_clock counts in int64 nanoseconds, so a timeout past what is
+    // left of its range -- about 9.22e9 seconds from the clock's epoch --
+    // overflowed the cast, or now() plus it, and put the deadline in the past:
+    // a solve with timeout = 1e10 timed out at once (#61). A timeout that far
+    // out is no deadline, as Inf is. The second of margin keeps the cast clear
+    // of the edge, where a double has no precision to spare.
+    clock::time_point const now = clock::now();
+    double const left = std::chrono::duration<double>(clock::time_point::max() - now).count();
+    if (!(seconds < left - 1.0)) {
+        state.armed = false;
+        return;
+    }
+    state.at = now + std::chrono::duration_cast<clock::duration>(
+                         std::chrono::duration<double>(seconds));
+    state.armed = true;
 }
 
 void zusmt::clear_deadline() {

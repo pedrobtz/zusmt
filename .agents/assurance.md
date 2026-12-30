@@ -141,7 +141,7 @@ One row per limit the package enforces. "Straddled by" is the test of
 | SAT: auto-encoding threshold, `choose(n, k + 1) <= 64` | clauses | gap #85 |
 | SAT: `sat_solutions(limit)` | solutions | gap #64 |
 | SMT: `smt_check(timeout)` | seconds | tests/testthat/test-timeout.R (0 refused, 1e-9 accepted, NA and negative refused, Inf means none) |
-| SMT: `smt_check(timeout)`, the upper end | seconds | gap #61 |
+| SMT: `smt_check(timeout)`, the upper end (`steady_clock`'s range, about 9.22e9 s) | seconds | tests/testthat/test-timeout.R "a finite timeout too large for the clock is no deadline" (1e9, 0.999 and 1.001 of 2^63 ns, 1e10, 1e300 and the largest double each solve to the answer, with no warning) |
 | SMT: `kMaxNesting` (10000) | parenthesis depth | tests/testthat/test-api.R "the nesting cap is exact" (9999 and 10000 run, 10001 refused with `zusmt_input_too_deep`) |
 | SMT: C stack guard (`kStackReserve`, 256 KB below the budget) | bytes of C stack | tests/testthat/test-api.R "on a small C stack the guard raises a classed error" (a 512 KB budget: 20 levels run; 10,000 levels and a 5,000-long define-fun core refused with `zusmt_input_too_deep`), "a 20,000-long define-fun chain" and "where R does not know the stack" (the OS figure, against R's) |
 | SMT: condition message buffer (4096) | bytes | gap #87 |

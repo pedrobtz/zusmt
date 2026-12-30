@@ -42,6 +42,10 @@
   the solver usable. This covers terms that only become deep through
   `define-fun`: printing the unsat core of a 20,000-long chain crashed even
   on a normal build.
+* `smt_check()` with a finite `timeout` too large for the clock, 1e10
+  seconds or more, no longer reports `"unknown"` and a timeout at once
+  (#61). The conversion to the clock's nanoseconds overflowed into the
+  past. A timeout that far out is now no limit, as `Inf` is.
 * A forked child, from `parallel::mcparallel()` or `mclapply()`, no longer
   corrupts a proof its parent is recording with `sat_trace_proof()` (#60).
   When the child garbage-collected the solver it wrote the parent's buffered
