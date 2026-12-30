@@ -62,7 +62,7 @@ test_that("sat_reserve validates and refuses a range already used as auxiliary",
 # --- #21 (2): an inconclusive enumeration is not complete --------------------
 
 test_that("a resource-limited enumeration is not reported complete", {
-  cnf <- system.file("extdata", "cadical", "ph6.cnf", package = "zusat")
+  cnf <- system.file("extdata", "cadical", "ph6.cnf", package = "zusmt")
   s <- sat_solver(read_dimacs(cnf))
   sat_limit(s, "conflicts", 1)
   r <- sat_solutions(s)
@@ -106,7 +106,7 @@ test_that("normal exhaustion and the count limit are still told apart", {
 
 test_that("a non-zusat external pointer is rejected, not dereferenced", {
   # This used to read the address as a zusat handle and segfault.
-  foreign <- get("zusat_signature", asNamespace("zusat"))$address
+  foreign <- get("zusat_signature", asNamespace("zusmt"))$address
   expect_true(typeof(foreign) == "externalptr")
   expect_error(sat_n_vars(foreign), "not a zusat solver")
   expect_error(
@@ -131,7 +131,7 @@ test_that("limits that do not fit an integer are rejected", {
 })
 
 test_that("Inf and negative values mean no limit, and say so without warnings", {
-  cnf <- system.file("extdata", "cadical", "ph6.cnf", package = "zusat")
+  cnf <- system.file("extdata", "cadical", "ph6.cnf", package = "zusmt")
   for (v in list(Inf, -1)) {
     s <- sat_solver(read_dimacs(cnf))
     expect_silent(sat_limit(s, "conflicts", v))
@@ -361,7 +361,7 @@ test_that("sat_conclude succeeds after sat, unsat and unknown solves", {
   sat_solve(s)
   expect_silent(sat_conclude(s))
 
-  cnf <- system.file("extdata", "cadical", "ph6.cnf", package = "zusat")
+  cnf <- system.file("extdata", "cadical", "ph6.cnf", package = "zusmt")
   s <- sat_solver(read_dimacs(cnf))
   sat_limit(s, "conflicts", 0)
   expect_equal(sat_status(sat_solve(s)), "unknown")

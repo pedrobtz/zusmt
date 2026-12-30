@@ -19,7 +19,7 @@ knitr::opts_chunk$set(
 ```
 
 ```{r setup}
-library(zusat)
+library(zusmt)
 ```
 
 The API of a SAT solver is small and the documentation for it is short. The

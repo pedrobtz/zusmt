@@ -47,7 +47,7 @@ test_that("a misspelled limit is rejected rather than ignored", {
 
 test_that("every documented limit name is accepted", {
   s <- sat_solver(list(c(1, 2)))
-  for (name in zusat:::sat_limits) {
+  for (name in zusmt:::sat_limits) {
     expect_silent(sat_limit(s, name, 1000))
   }
 })

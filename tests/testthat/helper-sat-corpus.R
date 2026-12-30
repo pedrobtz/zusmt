@@ -2,7 +2,7 @@
 # exist whatever order shuffled tests run in.
 
 corpus_dir <- function() {
-  system.file("extdata", "cadical", package = "zusat")
+  system.file("extdata", "cadical", package = "zusmt")
 }
 
 read_expectations <- function() {
