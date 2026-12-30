@@ -7,7 +7,7 @@
 sat_option(solver, name, value)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 
 \item{name}{A single option name.}
 

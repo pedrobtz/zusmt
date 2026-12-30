@@ -81,7 +81,7 @@ test_that("an unknown solve after some models leaves the enumeration incomplete"
     if (calls == 3L) {
       return(structure(
         data.frame(variable = integer(), value = logical()),
-        class = c("zusat_solution", "data.frame"),
+        class = c("zusmt_sat_solution", "data.frame"),
         status = "unknown"
       ))
     }
@@ -104,14 +104,14 @@ test_that("normal exhaustion and the count limit are still told apart", {
 
 # --- #21 (3): a foreign external pointer is not a solver --------------------
 
-test_that("a non-zusat external pointer is rejected, not dereferenced", {
-  # This used to read the address as a zusat handle and segfault.
+test_that("a foreign external pointer is rejected, not dereferenced", {
+  # This used to read the address as a SAT solver handle and segfault.
   foreign <- get("zusat_signature", asNamespace("zusmt"))$address
   expect_true(typeof(foreign) == "externalptr")
-  expect_error(sat_n_vars(foreign), "not a zusat solver")
+  expect_error(sat_n_vars(foreign), "not a zusmt SAT solver")
   expect_error(
-    sat_solve(structure(foreign, class = "zusat_solver")),
-    "not a zusat solver"
+    sat_solve(structure(foreign, class = "zusmt_sat_solver")),
+    "not a zusmt SAT solver"
   )
   expect_error(sat_n_vars(1), "invalid solver handle")
 })
@@ -167,11 +167,11 @@ test_that("selecting columns of a solution gives a plain data frame", {
 test_that("filtering rows of a solution keeps the class and its metadata", {
   sol <- sat_solve(list(c(1, 2), c(-1, 3)))
   kept <- sol[sol$value, ]
-  expect_s3_class(kept, "zusat_solution")
+  expect_s3_class(kept, "zusmt_sat_solution")
   expect_equal(sat_status(kept), "sat")
   expect_output(print(kept), "sat")
   none <- sol[0, ]
-  expect_s3_class(none, "zusat_solution")
+  expect_s3_class(none, "zusmt_sat_solution")
   expect_equal(nrow(none), 0L)
   expect_output(print(none), "sat")
 })
@@ -182,9 +182,9 @@ test_that("enumeration results subset the same way", {
   expect_identical(class(z), "data.frame")
   expect_output(print(z))
   first <- sols[sols$solution == 1L, ]
-  expect_s3_class(first, "zusat_solutions")
+  expect_s3_class(first, "zusmt_sat_solutions")
   expect_true(sat_complete(first))
-  expect_output(print(first), "zusat_solutions")
+  expect_output(print(first), "zusmt_sat_solutions")
   expect_identical(class(as.data.frame(first)), "data.frame")
 })
 

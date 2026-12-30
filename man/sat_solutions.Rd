@@ -3,7 +3,7 @@
 \name{sat_solutions}
 \alias{sat_solutions}
 \alias{sat_solutions.default}
-\alias{sat_solutions.zusat_solver}
+\alias{sat_solutions.zusmt_sat_solver}
 \title{Enumerate satisfying assignments}
 \usage{
 sat_solutions(
@@ -24,7 +24,7 @@ sat_solutions(
   ...
 )
 
-\method{sat_solutions}{zusat_solver}(
+\method{sat_solutions}{zusmt_sat_solver}(
   x,
   limit = 1000,
   vars = NULL,
@@ -34,7 +34,7 @@ sat_solutions(
 )
 }
 \arguments{
-\item{x}{A list of clauses, or a \code{zusat_solver}.}
+\item{x}{A list of clauses, or a \code{zusmt_sat_solver}.}
 
 \item{limit}{Maximum number of solutions. Defaults to 1000 rather than
 \code{Inf}: the count is usually exponential, and an accidental unbounded
@@ -55,7 +55,7 @@ one is pending is an error.}
 \item{...}{Passed to methods.}
 }
 \value{
-A \link{zusat_solutions} object: a data frame with one row per variable
+A \link{zusmt_sat_solutions} object: a data frame with one row per variable
 per solution, with columns \code{solution}, \code{variable} and \code{value}. Use
 \code{\link[=sat_complete]{sat_complete()}} to tell an exhausted enumeration from one that stopped
 at \code{limit} or whose search gave up.
@@ -83,7 +83,7 @@ between a handful of answers and an intractable number of them.
 \section{Enumerating from a solver}{
 
 
-Blocking clauses are permanent, so enumerating from a \code{zusat_solver}
+Blocking clauses are permanent, so enumerating from a \code{zusmt_sat_solver}
 modifies it: afterwards it holds the original formula plus a clause ruling
 out every model found. That is occasionally what you want and usually not,
 so pass the formula instead when the solver is still needed.

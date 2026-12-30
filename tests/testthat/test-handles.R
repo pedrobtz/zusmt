@@ -6,11 +6,11 @@
 
 test_that("an SMT handle is refused by the sat_* functions", {
   smt <- smt_solver("QF_LIA")
-  expect_error(sat_n_vars(smt$ptr), "not a zusat solver handle")
-  expect_error(sat_add(smt$ptr, list(c(1, 2))), "not a zusat solver handle")
+  expect_error(sat_n_vars(smt$ptr), "not a zusmt SAT solver handle")
+  expect_error(sat_add(smt$ptr, list(c(1, 2))), "not a zusmt SAT solver handle")
   expect_error(
-    sat_solve(structure(smt$ptr, class = "zusat_solver")),
-    "not a zusat solver handle"
+    sat_solve(structure(smt$ptr, class = "zusmt_sat_solver")),
+    "not a zusmt SAT solver handle"
   )
   # The SMT solver is untouched and still usable.
   smt_assert(smt, "(declare-const x Int) (assert (> x 3))")
@@ -26,5 +26,18 @@ test_that("a SAT handle is refused by the smt_* functions", {
                "not a zusmt solver handle")
   expect_error(smt_release(disguised), "not a zusmt solver handle")
   # The SAT solver is untouched and still usable.
+  expect_identical(sat_status(sat_solve(sat)), "sat")
+})
+
+test_that("a SAT solver is not a zusmt_solver, and smt_* refuses it", {
+  sat <- sat_solver(list(c(1, 2)))
+  expect_s3_class(sat, "zusmt_sat_solver")
+  # The SAT class shares the package prefix but not the SMT class: an
+  # inherits() test for one must never accept the other.
+  expect_false(inherits(sat, "zusmt_solver"))
+  expect_false(inherits(smt_solver("QF_UF"), "zusmt_sat_solver"))
+  expect_error(smt_check(sat), "must come from smt_solver")
+  expect_error(smt_assert(sat, "(declare-const p Bool)"),
+               "must come from smt_solver")
   expect_identical(sat_status(sat_solve(sat)), "sat")
 })

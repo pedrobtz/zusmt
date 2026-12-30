@@ -213,7 +213,7 @@ add_cardinality <- function(solver, literals, encode) {
 #' The difference is not marginal: at 40 literals with `k = 3`, pairwise is
 #' 91,390 clauses and sequential is about 250.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @param literals Numeric vector of non-zero literals. Negative literals are
 #'   allowed, so "at most two of these are *false*" is expressible directly.
 #' @param k The bound.
@@ -304,7 +304,7 @@ sat_exactly <- function(
 #' configuration state, so call [sat_trace_proof()] and set options with
 #' [sat_option()] first. It also invalidates the model of an earlier solve.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @param n The number of variables to reserve. Reserving fewer than the
 #'   solver already knows does nothing; reserving into a range already used
 #'   for auxiliary variables is an error.

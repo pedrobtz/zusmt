@@ -29,7 +29,7 @@ sat_exactly(
 )
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 
 \item{literals}{Numeric vector of non-zero literals. Negative literals are
 allowed, so "at most two of these are \emph{false}" is expressible directly.}

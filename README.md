@@ -114,7 +114,7 @@ conventions: `i` means "variable *i* is true", `-i` its negation.
 ``` r
 # (x1 OR x2) AND (NOT x1 OR x2)
 sat_solve(list(c(1, 2), c(-1, 2)))
-#> <zusat_solution> sat  (2 variables, 2 active clauses, 0.000s)
+#> <zusmt_sat_solution> sat  (2 variables, 2 active clauses, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE

@@ -10,7 +10,7 @@ sat_n_solutions(x)
 sat_complete(x)
 }
 \arguments{
-\item{x}{A \link{zusat_solutions} object.}
+\item{x}{A \link{zusmt_sat_solutions} object.}
 }
 \value{
 \code{sat_n_solutions()} returns a count. \code{sat_complete()} returns

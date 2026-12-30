@@ -10,7 +10,7 @@ sat_status(x)
 sat_is_sat(x)
 }
 \arguments{
-\item{x}{A \link{zusat_solution} or \link{zusat_solutions} object.}
+\item{x}{A \link{zusmt_sat_solution} or \link{zusmt_sat_solutions} object.}
 }
 \value{
 \code{sat_status()} returns one of \code{"sat"}, \code{"unsat"} or \code{"unknown"}.

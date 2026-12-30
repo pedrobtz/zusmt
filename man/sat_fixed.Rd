@@ -7,7 +7,7 @@
 sat_fixed(solver, literals)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 
 \item{literals}{Numeric vector of literals to ask about.}
 }

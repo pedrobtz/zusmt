@@ -46,7 +46,7 @@ typedef struct {
 static SEXP handle_tag(void) {
   static SEXP tag = NULL;
   if (tag == NULL)
-    tag = Rf_install("zusat_solver");
+    tag = Rf_install("zusmt_sat_solver");
   return tag;
 }
 
@@ -62,7 +62,7 @@ static zusat_handle *handle_from(SEXP xptr) {
   if (TYPEOF(xptr) != EXTPTRSXP)
     Rf_error("invalid solver handle");
   if (R_ExternalPtrTag(xptr) != handle_tag())
-    Rf_error("not a zusat solver handle");
+    Rf_error("not a zusmt SAT solver handle");
   zusat_handle *h = (zusat_handle *) R_ExternalPtrAddr(xptr);
   if (h == NULL)
     Rf_error("solver handle is no longer valid");
@@ -106,7 +106,7 @@ SEXP zusat_solver_new(SEXP state) {
      variable ranges); the pointer's protected slot keeps it alive. */
   SEXP xptr = PROTECT(R_MakeExternalPtr(h, handle_tag(), state));
   R_RegisterCFinalizerEx(xptr, zusat_finalize, TRUE);
-  Rf_setAttrib(xptr, R_ClassSymbol, Rf_mkString("zusat_solver"));
+  Rf_setAttrib(xptr, R_ClassSymbol, Rf_mkString("zusmt_sat_solver"));
   UNPROTECT(1);
   return xptr;
 }

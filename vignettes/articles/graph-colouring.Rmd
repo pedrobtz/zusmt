@@ -31,7 +31,7 @@ encoding forces.
 
 ## Variables are just integers
 
-zusat speaks DIMACS, which means a variable is a positive integer and a
+The `sat_*` functions speak DIMACS, which means a variable is a positive integer and a
 literal is that integer, optionally negated. There are no variable names, no
 types, no dimensions. If your problem is about vertices and colours, you have
 to decide for yourself which integer means "vertex 3 has colour 2".
@@ -217,7 +217,7 @@ sat_status(sat_solve(s3))
 
 `"unsat"` is a strong claim — not "I did not find one" but "none exists" —
 and by default you are taking the solver's word for it. A proof turns that
-into something an independent tool can check, trusting neither zusat nor
+into something an independent tool can check, trusting neither zusmt nor
 CaDiCaL:
 
 For the proof to be checkable, the file a checker reads must contain *every*
@@ -278,7 +278,7 @@ drat-trim problem.cnf problem.drat
 ```
 
 That is the whole point of the section. The claim "no two-colouring exists"
-is now checkable by a program that has never heard of zusat or CaDiCaL.
+is now checkable by a program that has never heard of zusmt or CaDiCaL.
 
 The trade is visible in the code above: `sat_exactly()` is more convenient and
 picks a better encoding as the numbers grow, but its clauses live inside the

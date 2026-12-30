@@ -7,7 +7,7 @@
 sat_reserve(solver, n)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 
 \item{n}{The number of variables to reserve. Reserving fewer than the
 solver already knows does nothing; reserving into a range already used

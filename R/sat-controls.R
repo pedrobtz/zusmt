@@ -25,7 +25,7 @@ sat_limits <- c(
 #' Like assumptions, limits are consumed by the next [sat_solve()] and are not
 #' retained afterwards. Set them again before each call.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @section Values:
 #'
 #' `"conflicts"`, `"decisions"` and `"ticks"` bound a count of work: `0`
@@ -123,7 +123,7 @@ check_limit_value <- function(name, value) {
 #' model and not the rest. Pass it as the `constraint` argument of
 #' [sat_solutions()] instead, which applies it to every solve.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @param literals Numeric vector of non-zero literals. An empty vector such as
 #'   `integer()` sets the empty constraint, which makes the next solve
 #'   unsatisfiable. `NULL` is an error.
@@ -159,7 +159,7 @@ sat_constrain <- function(solver, literals) {
 #' [sat_constrain()], this reports whether the constraint was responsible --
 #' the constraint-level counterpart of [sat_failed()].
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @return A single logical.
 #' @export
 #' @examples
@@ -185,7 +185,7 @@ sat_constraint_failed <- function(solver) {
 #' fixed after another [sat_solve()] or [sat_simplify()]. It is what has been
 #' proved so far, not everything that is true.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @param literals Numeric vector of literals to ask about.
 #' @return A logical vector: `TRUE` where the literal is implied, `FALSE`
 #'   where its negation is implied, `NA` where neither has been established.
@@ -209,7 +209,7 @@ sat_fixed <- function(solver, literals) {
 #'
 #' Like [sat_solve()], this consumes any assumptions and limits currently set.
 #'
-#' @param solver A `zusat_solver`.
+#' @param solver A `zusmt_sat_solver`.
 #' @return One of `"sat"`, `"unsat"` or `"unknown"`; `"unknown"` is the usual
 #'   outcome and simply means simplification alone did not decide it.
 #' @export

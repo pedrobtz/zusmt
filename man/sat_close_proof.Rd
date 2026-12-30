@@ -7,7 +7,7 @@
 sat_close_proof(solver)
 }
 \arguments{
-\item{solver}{A \code{zusat_solver} that is tracing a proof.}
+\item{solver}{A \code{zusmt_sat_solver} that is tracing a proof.}
 }
 \value{
 \code{solver}, invisibly.

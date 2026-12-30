@@ -11,7 +11,7 @@
 # sat_status() and the print method below.
 #' The result of a solve
 #'
-#' `sat_solve()` returns an object of class `zusat_solution`. It *is* a data
+#' `sat_solve()` returns an object of class `zusmt_sat_solution`. It *is* a data
 #' frame, with one row per variable and columns:
 #'
 #' \describe{
@@ -40,7 +40,7 @@
 #' plain data frame, since the result no longer has the shape the class
 #' promises.
 #'
-#' @name zusat_solution
+#' @name zusmt_sat_solution
 #' @seealso [sat_solve()], [sat_status()], [sat_assignment()]
 #' @examples
 #' sol <- sat_solve(list(c(1, 2)))
@@ -61,7 +61,7 @@ new_solution <- function(status, solver, elapsed) {
   out <- data.frame(variable = as.integer(variable), value = value)
   structure(
     out,
-    class = c("zusat_solution", "data.frame"),
+    class = c("zusmt_sat_solution", "data.frame"),
     status = status,
     n_vars = sat_n_vars(solver),
     n_clauses = sat_n_clauses(solver),
@@ -71,7 +71,7 @@ new_solution <- function(status, solver, elapsed) {
 
 #' The outcome of a solve
 #'
-#' @param x A [zusat_solution] or [zusat_solutions] object.
+#' @param x A [zusmt_sat_solution] or [zusmt_sat_solutions] object.
 #' @return `sat_status()` returns one of `"sat"`, `"unsat"` or `"unknown"`.
 #'   `sat_is_sat()` returns `TRUE` only for `"sat"`.
 #'
@@ -97,7 +97,7 @@ sat_is_sat <- function(x) {
 #' Convenient when a model is used to index or subset, where the data frame
 #' is more structure than the task needs.
 #'
-#' @param x A [zusat_solution].
+#' @param x A [zusmt_sat_solution].
 #' @return A logical vector named by variable number, empty when the formula
 #'   was not satisfiable.
 #' @export
@@ -109,11 +109,11 @@ sat_assignment <- function(x) {
 }
 
 #' @export
-format.zusat_solution <- function(x, ...) {
+format.zusmt_sat_solution <- function(x, ...) {
   status <- sat_status(x)
   n_vars <- attr(x, "n_vars", exact = TRUE)
   sprintf(
-    "<zusat_solution> %s  (%d variable%s, %s active clause%s, %.3fs)",
+    "<zusmt_sat_solution> %s  (%d variable%s, %s active clause%s, %.3fs)",
     status,
     n_vars,
     if (n_vars == 1L) "" else "s",
@@ -143,7 +143,7 @@ restore_result <- function(out, x, columns, attrs) {
 }
 
 #' @export
-`[.zusat_solution` <- function(x, ...) {
+`[.zusmt_sat_solution` <- function(x, ...) {
   restore_result(
     NextMethod(),
     x,
@@ -153,7 +153,7 @@ restore_result <- function(out, x, columns, attrs) {
 }
 
 #' @export
-print.zusat_solution <- function(x, n = 10L, ...) {
+print.zusmt_sat_solution <- function(x, n = 10L, ...) {
   cat(format(x), "\n", sep = "")
   if (nrow(x) == 0L) {
     return(invisible(x))
@@ -167,6 +167,6 @@ print.zusat_solution <- function(x, n = 10L, ...) {
 }
 
 #' @export
-as.data.frame.zusat_solution <- function(x, ...) {
+as.data.frame.zusmt_sat_solution <- function(x, ...) {
   data.frame(variable = x$variable, value = x$value)
 }

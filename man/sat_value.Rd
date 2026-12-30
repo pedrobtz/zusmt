@@ -7,7 +7,7 @@
 sat_value(solver, vars = seq_len(sat_n_vars(solver)))
 }
 \arguments{
-\item{solver}{A \code{zusat_solver}.}
+\item{solver}{A \code{zusmt_sat_solver}.}
 
 \item{vars}{Numeric vector of variable indices. Defaults to every variable
 the solver knows about.
