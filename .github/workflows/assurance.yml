@@ -1,0 +1,16 @@
+# Holds .agents/assurance.md to the portfolio's assurance standard: every
+# kind's required checks have a row, every `done` names a workflow that calls
+# the r-actions check, and every gap carries an issue.
+on:
+  # No `push:`: a pull request already checks its merge with main.
+  pull_request:
+  workflow_dispatch:
+
+name: assurance
+
+permissions:
+  contents: read
+
+jobs:
+  assurance:
+    uses: pedrobtz/r-actions/.github/workflows/assurance.yml@v1
