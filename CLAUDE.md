@@ -316,6 +316,16 @@ The exception applies: on the move's pull request (zusmt#50) `ubsan (gcc)` took 
 `-j4` and v1.59.0, so `native-checks.yml` sets `ubsan-compilers` to `["clang"]` on a pull request
 and to both on the schedule and a dispatch. The ASan containers install the package before `env`
 applies, so their caller also sets `MAKEFLAGS` through `pre-install`.
+
+Three more jobs are off pull requests **for now**, decided by the maintainer on 2026-12-30: `rchk`
+(14.2 minutes on zusmt#50; `rchk.yml` cannot build in parallel), `valgrind` (11.1) and the
+`gcc-asan` container (12.0). They run on the schedule and on dispatch only; a pull request keeps
+`ubsan (clang)`, `clang-asan`, `lto` and `gctorture`. This is temporary: they return to pull
+requests once an r-actions release gives rchk a parallel build and applies `env` before the ASan
+install (r-actions#179), if they are then under 10 minutes. `ubsan (gcc)` is the standing exception
+above. **A release needs a green dispatched `native-checks` run of all of them** (`ubsan (gcc)`,
+`gcc-asan`, `valgrind`, `rchk`, with gctorture at step 100): `gh workflow run native-checks.yml --ref
+main`.
 `coverage.yml` holds a write token, so it pins r-actions by commit SHA.
 
 The workflow sets `_R_CHECK_BASHISMS_=false` because that check WARNs when `checkbashisms` is simply

@@ -75,8 +75,15 @@ jobs:
       # only, and the schedule and a dispatch run both, as zukomp#235 moved
       # its gcc legs. A release needs a green dispatched run (CLAUDE.md, CI).
       ubsan-compilers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["clang", "gcc"]' || '["clang"]' }}
+      # Temporary, as the two jobs below (CLAUDE.md, CI): gcc-asan took 12.0
+      # minutes on zusmt#50 even on four cores, so a pull request runs the
+      # clang-asan container only, and the schedule and a dispatch run both.
+      asan-containers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["clang-asan", "gcc-asan"]' || '["clang-asan"]' }}
 
+  # Off pull requests for now: 11.1 minutes on zusmt#50 with -j4, over the
+  # 10-minute budget. The schedule and a dispatch run it (CLAUDE.md, CI).
   valgrind:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
     with:
       # quick skips valgrind; the weekly schedule, a dispatch and a full-ci
@@ -141,7 +148,12 @@ jobs:
   # analysed -- which passed silently until r-actions began failing on it.
   # system-packages bakes libgmp-dev into a local image derived from it. The
   # image is LLVM 14 with libc++ 14, which is why patch rule 16 exists.
+  #
+  # Off pull requests for now: 14.2 minutes on zusmt#50, and rchk.yml has no
+  # way to build in parallel yet (r-actions#179). The schedule and a dispatch
+  # run it (CLAUDE.md, CI).
   rchk:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
     with:
       system-packages: libgmp-dev
