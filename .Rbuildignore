@@ -11,3 +11,11 @@
 ^doc$
 ^Meta$
 ^cran-comments\.md$
+## The article under vignettes/articles/ (from zusat) is a pkgdown-only
+## document, built with the site and never shipped; vignettes/zusmt.Rmd is
+## the package's real vignette and ships.
+^vignettes/articles$
+## CaDiCaL's vendoring tooling is development-only. tools/ itself ships,
+## because configure sources tools/gmp.sh.
+^tools/vendor-cadical\.sh$
+^tools/vendor/cadical$

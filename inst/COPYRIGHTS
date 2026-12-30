@@ -1,0 +1,48 @@
+The zusmt R package as a whole is released under the MIT licence; see the
+LICENSE file. LICENSE.note reproduces the licences of both bundled solvers.
+
+Bundled third-party source
+--------------------------
+
+src/opensmt/ contains the OpenSMT SMT solver, with MiniSat inside it,
+vendored from https://github.com/usi-verification-and-security/opensmt
+(version 2.9.2). Both are distributed under the MIT licence, reproduced in
+LICENSE.note.
+
+OpenSMT2 -- Copyright (c) 2008 - 2012 Roberto Bruttomesso
+                          2012 - 2022 Antti Hyvarinen
+                          2018 - 2024 Martin Blicha
+                          2024        Tomas Kolarik
+MiniSat  -- Copyright (c) 2003-2006, Niklas Een, Niklas Sorensson
+
+The sources are modified during vendoring by tools/patches.sh, whose
+numbered rules route console output, the random number generator and
+exit/abort calls through R, and fix the upstream defects the package
+depends on. tools/vendor/manifest.tsv and checksums.sha256 record the
+provenance and let the tree be verified against it.
+
+src/cadical/ contains the CaDiCaL SAT solver, vendored from
+https://github.com/arminbiere/cadical (version 3.0.1). CaDiCaL is
+distributed under the MIT licence, reproduced in inst/CADICAL_LICENSE and
+LICENSE.note.
+
+Copyright (c) 2016-2021 Armin Biere, Johannes Kepler University Linz, Austria
+Copyright (c) 2020-2021 Mathias Fleury, Johannes Kepler University Linz, Austria
+Copyright (c) 2020-2021 Nils Froleyks, Johannes Kepler University Linz, Austria
+Copyright (c) 2022-2026 Katalin Fazekas, Vienna University of Technology, Austria
+Copyright (c) 2021-2026 Armin Biere, University of Freiburg, Germany
+Copyright (c) 2021-2026 Mathias Fleury, University of Freiburg, Germany
+Copyright (c) 2023-2026 Florian Pollitt, University of Freiburg, Germany
+Copyright (c) 2024-2026 Tobias Faller, University of Freiburg, Germany
+
+Vendored from https://github.com/arminbiere/cadical.git at tag rel-3.0.1,
+commit c60730422e758ef1cebe7aeddf2dda31c996bf04.
+
+The sources are modified during vendoring to suit R: output and fatal paths
+are rerouted to R's C API, the fork/exec compressed-file code is compiled
+out, and vivify.cpp gains the #include <tuple> it relies on.
+tools/vendor/cadical/patch-for-r.sh in the package's source repository
+performs those rewrites and records what each one does;
+tools/vendor/cadical/VENDORED, manifest.tsv and checksums.sha256 there
+record the provenance and let the tree be verified against it. Those files
+are development tooling and are not shipped in this tarball.
