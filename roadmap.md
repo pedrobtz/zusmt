@@ -497,7 +497,7 @@ UBSan build and pull-request budgets; and only then decision 4. `lto.yml` and `r
 | Stage | CI | Issue | Pull request | Done |
 | --- | --- | --- | --- | --- |
 | [S1 — Design](#stage-s1--design) | quick | [#42](https://github.com/pedrobtz/zusmt/issues/42) | [#49](https://github.com/pedrobtz/zusmt/pull/49) | 2026-12-30 |
-| [S2 — Move](#stage-s2--move) | full | [#43](https://github.com/pedrobtz/zusmt/issues/43) | | |
+| [S2 — Move](#stage-s2--move) | full | [#43](https://github.com/pedrobtz/zusmt/issues/43) | [#50](https://github.com/pedrobtz/zusmt/pull/50) | |
 | [S3 — Names](#stage-s3--names) | quick | [#44](https://github.com/pedrobtz/zusmt/issues/44) | | |
 | [S4 — Assurance and issues](#stage-s4--assurance-and-issues) | quick | [#45](https://github.com/pedrobtz/zusmt/issues/45) | | |
 | [S5 — Retire `zusat`](#stage-s5--retire-zusat) | none | [#46](https://github.com/pedrobtz/zusmt/issues/46) | | |
@@ -527,6 +527,12 @@ placeholder only `configure.win` fills), `DESCRIPTION`, `NEWS.md`, `inst/COPYRIG
 `LICENSE.note`, `.Rbuildignore`, `_pkgdown.yml`, `inst/WORDLIST` and the workflows. CaDiCaL's
 vendoring files move to `tools/vendor/cadical/`. No change in behaviour: the tests change only
 `zusat` to `zusmt` in `library()`, `zusat::`, `package =` and `asNamespace()`.
+
+**Pre-flight (design decision 11), 2026-12-30.** UBSan (clang and gcc), ASan (clang and gcc) and LTO
+were green on `zusat` as it was. Valgrind found 45,531 uninitialised reads in
+`External::internalize`: CaDiCaL 3.0.1's `Flags ()` leaves two bits unset, one beside `status`. That
+was fixed on `zusat`'s `main` before the move by a patch rule (zusat#30, valgrind then clean), and
+the move brings it. The `<tuple>` rule sits beside it in the same script.
 
 New tests: a handle of each kind refused by the other's functions, and `test-abi.R`, which asserts
 that the shared object exports only `R_init_zusmt`.
