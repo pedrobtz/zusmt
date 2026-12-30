@@ -1,6 +1,6 @@
 # zusmt
 
-An SMT solver in R. zusmt bundles
+An SMT solver, and a SAT solver, in R. zusmt bundles
 [OpenSMT](https://github.com/usi-verification-and-security/opensmt) and
 exposes it through a small R interface: you write problems in SMT-LIB2
 and get answers back as R values. There is no separate solver to install
@@ -110,6 +110,38 @@ solver usually runs unchanged.
 A long search can be interrupted: `Ctrl-C` stops it and raises an R
 condition, rather than leaving the session wedged in the solver.
 
+## Boolean satisfiability
+
+zusmt also bundles [CaDiCaL](https://github.com/arminbiere/cadical), a
+conflict-driven clause learning SAT solver, behind the `sat_*` functions
+(formerly the zusat package). Clauses use DIMACS conventions: `i` means
+“variable *i* is true”, `-i` its negation.
+
+``` r
+
+# (x1 OR x2) AND (NOT x1 OR x2)
+sat_solve(list(c(1, 2), c(-1, 2)))
+#> <zusat_solution> sat  (2 variables, 2 active clauses, 0.000s)
+#>  variable value
+#>         1  TRUE
+#>         2  TRUE
+```
+
+Solving incrementally and under assumptions, enumerating models
+([`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)),
+cardinality constraints
+([`sat_at_most()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md),
+[`sat_at_least()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md),
+[`sat_exactly()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md)),
+DRAT and LRAT proofs of unsatisfiability
+([`sat_trace_proof()`](https://pedrobtz.github.io/zusmt/reference/sat_trace_proof.md)),
+and DIMACS files
+([`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md),
+[`write_dimacs()`](https://pedrobtz.github.io/zusmt/reference/write_dimacs.md))
+are all there. The article *Modelling a problem as SAT* works an example
+through end to end. The SAT and SMT functions are separate APIs: neither
+accepts the other’s solver.
+
 ## What is bundled
 
 OpenSMT v2.9.2, under `src/opensmt/`, imported by `tools/vendor.sh` and
@@ -119,3 +151,9 @@ vendored sources carry a small set of patches, applied mechanically by
 `tools/patches.sh`, so that the solver writes to R’s console rather than
 to stdout, raises exceptions instead of calling `exit()`, and stops when
 you interrupt it.
+
+CaDiCaL 3.0.1, under `src/cadical/`, imported by
+`tools/vendor-cadical.sh` and recorded in `tools/vendor/cadical/`.
+CaDiCaL is MIT licensed too (`inst/CADICAL_LICENSE`), and is rewritten
+mechanically by `tools/vendor/cadical/patch-for-r.sh` in the same way:
+output to R’s console, fatal paths to R errors, and no fork or exec.

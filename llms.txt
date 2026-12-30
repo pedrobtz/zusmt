@@ -1,6 +1,6 @@
 # zusmt
 
-An SMT solver in R. zusmt bundles
+An SMT solver, and a SAT solver, in R. zusmt bundles
 [OpenSMT](https://github.com/usi-verification-and-security/opensmt) and
 exposes it through a small R interface: you write problems in SMT-LIB2
 and get answers back as R values. There is no separate solver to install
@@ -110,6 +110,38 @@ solver usually runs unchanged.
 A long search can be interrupted: `Ctrl-C` stops it and raises an R
 condition, rather than leaving the session wedged in the solver.
 
+## Boolean satisfiability
+
+zusmt also bundles [CaDiCaL](https://github.com/arminbiere/cadical), a
+conflict-driven clause learning SAT solver, behind the `sat_*` functions
+(formerly the zusat package). Clauses use DIMACS conventions: `i` means
+“variable *i* is true”, `-i` its negation.
+
+``` r
+
+# (x1 OR x2) AND (NOT x1 OR x2)
+sat_solve(list(c(1, 2), c(-1, 2)))
+#> <zusat_solution> sat  (2 variables, 2 active clauses, 0.000s)
+#>  variable value
+#>         1  TRUE
+#>         2  TRUE
+```
+
+Solving incrementally and under assumptions, enumerating models
+([`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)),
+cardinality constraints
+([`sat_at_most()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md),
+[`sat_at_least()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md),
+[`sat_exactly()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md)),
+DRAT and LRAT proofs of unsatisfiability
+([`sat_trace_proof()`](https://pedrobtz.github.io/zusmt/reference/sat_trace_proof.md)),
+and DIMACS files
+([`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md),
+[`write_dimacs()`](https://pedrobtz.github.io/zusmt/reference/write_dimacs.md))
+are all there. The article *Modelling a problem as SAT* works an example
+through end to end. The SAT and SMT functions are separate APIs: neither
+accepts the other’s solver.
+
 ## What is bundled
 
 OpenSMT v2.9.2, under `src/opensmt/`, imported by `tools/vendor.sh` and
@@ -120,9 +152,15 @@ vendored sources carry a small set of patches, applied mechanically by
 to stdout, raises exceptions instead of calling `exit()`, and stops when
 you interrupt it.
 
+CaDiCaL 3.0.1, under `src/cadical/`, imported by
+`tools/vendor-cadical.sh` and recorded in `tools/vendor/cadical/`.
+CaDiCaL is MIT licensed too (`inst/CADICAL_LICENSE`), and is rewritten
+mechanically by `tools/vendor/cadical/patch-for-r.sh` in the same way:
+output to R’s console, fatal paths to R errors, and no fork or exec.
+
 # Package index
 
-## Solving
+## SMT solving
 
 Create a solver, give it a problem in SMT-LIB2, and ask for an answer.
 
@@ -152,9 +190,106 @@ What the package supports, and how to free a solver before R does.
 - [`smt_toolchain()`](https://pedrobtz.github.io/zusmt/reference/smt_toolchain.md)
   : Report the toolchain the package was compiled with
 
+## SAT solving
+
+Boolean satisfiability with the bundled CaDiCaL: solve a formula
+directly, or build one up incrementally.
+
+- [`sat_solver()`](https://pedrobtz.github.io/zusmt/reference/sat_solver.md)
+  : Create a CaDiCaL solver
+- [`sat_add()`](https://pedrobtz.github.io/zusmt/reference/sat_add.md) :
+  Add clauses to a solver
+- [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md)
+  : Solve a formula
+- [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)
+  : Enumerate satisfying assignments
+
+## Reading SAT results
+
+The outcome of a solve, and the model behind it.
+
+- [`sat_status()`](https://pedrobtz.github.io/zusmt/reference/sat_status.md)
+  [`sat_is_sat()`](https://pedrobtz.github.io/zusmt/reference/sat_status.md)
+  : The outcome of a solve
+- [`sat_assignment()`](https://pedrobtz.github.io/zusmt/reference/sat_assignment.md)
+  : A solution as a named logical vector
+- [`sat_value()`](https://pedrobtz.github.io/zusmt/reference/sat_value.md)
+  : Read variable assignments directly from a solver
+- [`sat_n_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_n_solutions.md)
+  [`sat_complete()`](https://pedrobtz.github.io/zusmt/reference/sat_n_solutions.md)
+  : Number of solutions found, and whether that is all of them
+- [`zusat_solution`](https://pedrobtz.github.io/zusmt/reference/zusat_solution.md)
+  : The result of a solve
+- [`zusat_solutions`](https://pedrobtz.github.io/zusmt/reference/zusat_solutions.md)
+  : The result of an enumeration
+
+## Cardinality constraints
+
+At most, at least, or exactly k of a set of literals – the constraints
+most real models are built from.
+
+- [`sat_at_most()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md)
+  [`sat_at_least()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md)
+  [`sat_exactly()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md)
+  : Cardinality constraints
+- [`sat_reserve()`](https://pedrobtz.github.io/zusmt/reference/sat_reserve.md)
+  : Reserve variable numbers before adding cardinality constraints
+
+## Steering the search
+
+Assumptions, temporary constraints, resource limits and what the solver
+has already proved.
+
+- [`sat_failed()`](https://pedrobtz.github.io/zusmt/reference/sat_failed.md)
+  : Which assumptions caused unsatisfiability
+- [`sat_limit()`](https://pedrobtz.github.io/zusmt/reference/sat_limit.md)
+  : Bound how hard a solve may work
+- [`sat_constrain()`](https://pedrobtz.github.io/zusmt/reference/sat_constrain.md)
+  : Add a clause that holds for one solve only
+- [`sat_constraint_failed()`](https://pedrobtz.github.io/zusmt/reference/sat_constraint_failed.md)
+  : Did the constraint cause unsatisfiability?
+- [`sat_fixed()`](https://pedrobtz.github.io/zusmt/reference/sat_fixed.md)
+  : Literals the solver has proved outright
+- [`sat_simplify()`](https://pedrobtz.github.io/zusmt/reference/sat_simplify.md)
+  : Simplify a formula without solving it
+- [`sat_option()`](https://pedrobtz.github.io/zusmt/reference/sat_option.md)
+  : Get or set a CaDiCaL option
+
+## SAT proofs
+
+Make an unsatisfiability claim checkable by an independent tool.
+
+- [`sat_trace_proof()`](https://pedrobtz.github.io/zusmt/reference/sat_trace_proof.md)
+  : Record a proof of unsatisfiability
+- [`sat_close_proof()`](https://pedrobtz.github.io/zusmt/reference/sat_close_proof.md)
+  : Finish writing a proof
+- [`sat_is_tracing()`](https://pedrobtz.github.io/zusmt/reference/sat_is_tracing.md)
+  : Is this solver recording a proof?
+- [`sat_conclude()`](https://pedrobtz.github.io/zusmt/reference/sat_conclude.md)
+  : Write the concluding proof step
+
+## DIMACS files and SAT metadata
+
+- [`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md)
+  : Read a formula from a DIMACS CNF file
+- [`write_dimacs()`](https://pedrobtz.github.io/zusmt/reference/write_dimacs.md)
+  : Write a formula to a DIMACS CNF file
+- [`sat_n_vars()`](https://pedrobtz.github.io/zusmt/reference/sat_n_vars.md)
+  [`sat_n_clauses()`](https://pedrobtz.github.io/zusmt/reference/sat_n_vars.md)
+  : Size of the formula a solver holds
+- [`sat_signature()`](https://pedrobtz.github.io/zusmt/reference/sat_signature.md)
+  : Version of the bundled CaDiCaL
+
 # Articles
 
 ### All vignettes
+
+- [Modelling a problem as
+  SAT](https://pedrobtz.github.io/zusmt/articles/graph-colouring.md):
+
+  Turning a real question into clauses, using graph colouring:
+  allocating variables, encoding constraints, enumerating answers, and
+  proving that no answer exists.
 
 - [Solving problems with
   zusmt](https://pedrobtz.github.io/zusmt/articles/zusmt.md):

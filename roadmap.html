@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">zusmt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -17,6 +17,10 @@
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="articles/zusmt.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="articles/graph-colouring.html">Modelling a problem as SAT</a></li>
+  </ul></li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json"></form></li>
@@ -320,7 +324,7 @@
 <div class="section level2">
 <h2 id="v020--sat-joins-from-zusat">v0.2.0 — SAT joins (from <code>zusat</code>)<a class="anchor" aria-label="anchor" href="#v020--sat-joins-from-zusat"></a></h2>
 <p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/41" class="external-link">v0.2.0 (#41)</a>. The design is <a href="https://github.com/pedrobtz/packages/blob/main/rfcs/plans/merge-zusat-zusmt.md" class="external-link">merge-zusat-zusmt.md</a> in <code>pedrobtz/packages</code> (#308, answers in #310), with its <a href="https://github.com/pedrobtz/packages/blob/main/rfcs/plans/merge-zusat-zusmt-plan.md" class="external-link">plan</a>. This section orders that design into stages and does not restate it; where the two disagree, the design wins.</p>
-<p><strong>What joins.</strong> <code>zusat</code> 0.1.0, the Boolean satisfiability package over CaDiCaL <code>rel-3.0.1</code>, released on r-universe from <code>72d4e31</code> (tagged <code>v0.1.0</code> in <code>pedrobtz/zusat</code>). Its 31 exports (<code>sat_*</code>, <code>read_dimacs()</code>, <code>write_dimacs()</code>), its tests and CaDiCaL’s regression corpus come with their history. CaDiCaL is built into the same shared object as OpenSMT. <code>zusmt</code> 0.1.0 is tagged <code>v0.1.0</code> at <code>7382de4</code>, and #18 closed as released on r-universe. The portfolio wants it because CRAN takes two new packages per maintainer in 30 days, and satisfiability modulo theories includes Boolean satisfiability, so <code>zusmt</code> is the wider name.</p>
+<p><strong>What joins.</strong> <code>zusat</code> 0.1.0, the Boolean satisfiability package over CaDiCaL <code>rel-3.0.1</code>, released on r-universe from <code>72d4e31</code> (tagged <code>v0.1.0</code> in <code>pedrobtz/zusat</code>). Its 31 exports (<code>sat_*</code>, <code><a href="reference/read_dimacs.html">read_dimacs()</a></code>, <code><a href="reference/write_dimacs.html">write_dimacs()</a></code>), its tests and CaDiCaL’s regression corpus come with their history. CaDiCaL is built into the same shared object as OpenSMT. <code>zusmt</code> 0.1.0 is tagged <code>v0.1.0</code> at <code>7382de4</code>, and #18 closed as released on r-universe. The portfolio wants it because CRAN takes two new packages per maintainer in 30 days, and satisfiability modulo theories includes Boolean satisfiability, so <code>zusmt</code> is the wider name.</p>
 <p><strong>Decisions.</strong> Settled by the maintainer on 2026-12-30, from the design’s open questions:</p>
 <ol style="list-style-type: decimal"><li>
 <code>sat_*</code> stays a set of functions of its own, not a mode of <code><a href="reference/smt_solver.html">smt_solver()</a></code>. The two APIs share no input format, result type or extra, and no export is renamed.</li>
@@ -345,58 +349,80 @@
 <td align="right">3.7</td>
 <td align="right">11.5</td>
 <td align="right">6</td>
-<td align="right"></td>
+<td align="right">5.0</td>
 </tr><tr><td><code>R-CMD-check / clang23</code></td>
 <td align="right">9.8</td>
 <td align="right">4.6</td>
 <td align="right">12</td>
 <td align="right">7 to 8</td>
-<td align="right"></td>
+<td align="right">7.4</td>
 </tr><tr><td><code>sanitizers / ubsan (gcc)</code></td>
 <td align="right">19.8</td>
 <td align="right">—</td>
 <td align="right">26</td>
 <td align="right">11 to 12</td>
-<td align="right"></td>
+<td align="right">12.9: decision 4 applies</td>
 </tr><tr><td><code>sanitizers / ubsan (clang)</code></td>
 <td align="right">11.8</td>
 <td align="right">—</td>
 <td align="right">15.5</td>
 <td align="right">7</td>
-<td align="right"></td>
+<td align="right">5.7</td>
 </tr><tr><td><code>lto / lto</code></td>
 <td align="right">6.7</td>
 <td align="right">—</td>
 <td align="right">9.5</td>
 <td align="right">9.5 (no <code>env</code> input)</td>
-<td align="right"></td>
+<td align="right">11.2</td>
 </tr><tr><td><code>rchk / rchk</code></td>
 <td align="right">5.5</td>
 <td align="right">4.2</td>
 <td align="right">8.5</td>
 <td align="right">8.5 (no <code>env</code> input)</td>
-<td align="right"></td>
+<td align="right">14.2</td>
 </tr><tr><td>
 <code>gctorture / gctorture</code> (quick)</td>
 <td align="right">2.8</td>
 <td align="right">9.3 (step 100)</td>
 <td align="right">5</td>
 <td align="right">5</td>
-<td align="right"></td>
+<td align="right">2.8 (failed at <code>test-abi.R</code>)</td>
 </tr><tr><td><code>coverage / native</code></td>
 <td align="right">3.9</td>
 <td align="right">—</td>
 <td align="right">5.5</td>
 <td align="right">5.5</td>
-<td align="right"></td>
+<td align="right">5.8</td>
 </tr><tr><td>
 <code>R-CMD-check / windows-latest</code> (<code>full-ci</code>)</td>
 <td align="right">10.5</td>
 <td align="right">4.3</td>
 <td align="right">13.5</td>
 <td align="right">7</td>
-<td align="right"></td>
+<td align="right">10.3</td>
+</tr><tr><td>
+<code>sanitizers / asan (gcc-asan)</code> (<code>full-ci</code>)</td>
+<td align="right">18.1</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">15.1: stopped, install 13 on one core</td>
+</tr><tr><td>
+<code>sanitizers / asan (clang-asan)</code> (<code>full-ci</code>)</td>
+<td align="right">11.2</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">15.1: stopped, install 10 on one core</td>
+</tr><tr><td>
+<code>valgrind / valgrind</code> (<code>full-ci</code>)</td>
+<td align="right">8.8</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">13.8</td>
 </tr></tbody></table><!-- markdownlint-enable MD013 --><p>The levers, in order: <code>MAKEFLAGS=-j4</code> through the <code>env</code> input of <code>r-cmd-check.yml</code>, <code>sanitizers.yml</code>, <code>gctorture.yml</code> and (since v1.59.0) <code>coverage.yml</code>; r-actions v1.59.0’s single UBSan build and pull-request budgets; and only then decision 4. <code>lto.yml</code> and <code>rchk.yml</code> have no <code>env</code> input yet (r-actions#179).</p>
+<p>Measured on the move’s first run, zusmt#50 (native-checks run 52769449547, R-CMD-check run 52769449577). “Today” for the ASan and valgrind rows is the dispatch on <code>main</code> just before it (run 52765505335), which has no pull-request budget. The ASan containers install the package before <code>env</code> applies, so they built on one core; their caller now sets <code>MAKEFLAGS</code> through <code>pre-install</code>. <code>lto</code>, <code>rchk</code>, valgrind and Windows are over 10 minutes with no lever left in this repository’s callers, which is for the maintainer to decide.</p>
 <p><strong>Stages.</strong></p>
 <!-- markdownlint-disable MD013 -->
 <table class="table"><colgroup><col width="20%"><col width="20%"><col width="20%"><col width="20%"><col width="20%"></colgroup><thead><tr><th>Stage</th>
@@ -412,7 +438,7 @@
 </tr><tr><td><a href="#stage-s2--move">S2 — Move</a></td>
 <td>full</td>
 <td><a href="https://github.com/pedrobtz/zusmt/issues/43" class="external-link">#43</a></td>
-<td></td>
+<td><a href="https://github.com/pedrobtz/zusmt/pull/50" class="external-link">#50</a></td>
 <td></td>
 </tr><tr><td><a href="#stage-s3--names">S3 — Names</a></td>
 <td>quick</td>
@@ -449,6 +475,7 @@
 <h3 id="stage-s2--move">Stage S2 — Move<a class="anchor" aria-label="anchor" href="#stage-s2--move"></a></h3>
 <p><strong>Issue.</strong> <a href="https://github.com/pedrobtz/zusmt/issues/43" class="external-link">#43</a>. <strong>CI.</strong> <code>full</code>: a second vendored tree, a joined <code>Makevars.in</code>, and what the shared object exports.</p>
 <p><code>zusat</code>’s history rewritten with <code>git filter-repo</code> to the design’s paths (step 2 of “How the merge goes”), its bare <code>#N</code> turned into <code>zusat#N</code>, and merged with <code>--allow-unrelated-histories</code>. The version goes to <code>0.1.0.9000</code>. The joined files are <code>init.cc</code>, <code>Makevars.in</code> (with a <code>-lpsapi</code> placeholder only <code>configure.win</code> fills), <code>DESCRIPTION</code>, <code>NEWS.md</code>, <code>inst/COPYRIGHTS</code>, <code>LICENSE.note</code>, <code>.Rbuildignore</code>, <code>_pkgdown.yml</code>, <code>inst/WORDLIST</code> and the workflows. CaDiCaL’s vendoring files move to <code>tools/vendor/cadical/</code>. No change in behaviour: the tests change only <code>zusat</code> to <code>zusmt</code> in <code><a href="https://rdrr.io/r/base/library.html" class="external-link">library()</a></code>, <code>zusat::</code>, <code>package =</code> and <code><a href="https://rdrr.io/r/base/ns-internal.html" class="external-link">asNamespace()</a></code>.</p>
+<p><strong>Pre-flight (design decision 11), 2026-12-30.</strong> UBSan (clang and gcc), ASan (clang and gcc) and LTO were green on <code>zusat</code> as it was. Valgrind found 45,531 uninitialised reads in <code>External::internalize</code>: CaDiCaL 3.0.1’s <code>Flags ()</code> leaves two bits unset, one beside <code>status</code>. That was fixed on <code>zusat</code>’s <code>main</code> before the move by a patch rule (zusat#30, valgrind then clean), and the move brings it. The <code>&lt;tuple&gt;</code> rule sits beside it in the same script.</p>
 <p>New tests: a handle of each kind refused by the other’s functions, and <code>test-abi.R</code>, which asserts that the shared object exports only <code>R_init_zusmt</code>.</p>
 <p>Exit:</p>
 <ul><li>Expectations and skips per test file equal the sum of the two packages before (CRAN mode on macOS: 676 and 384 expectations, 3 and 3 skips), plus the new tests.</li>
