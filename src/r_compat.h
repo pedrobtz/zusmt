@@ -139,15 +139,17 @@ void pseudo_srand(unsigned int seed);
 // A guard on the C stack for the vendored solver's recursive functions (#93).
 //
 // The parser is iterative, but building a term from the syntax tree
-// (Interpret::parseTerm, sortFromASTNode), reading an s-expression
-// (ConfValue) and printing a term (Logic::printTerm_, Logic::pp) recurse once
-// per level, so a deep enough input overflows the C stack. A fixed depth
-// cannot prevent that: a level costs from about 128 bytes (-O2) to about 4 KB
-// (gcc ASan with LTO), stacks run from 512 KB to 64 MB, and a chain of
-// define-funs builds a term of any depth from text three levels deep. So patch
-// rule 18 has each of those functions call check_stack() first, which
-// measures what is left and throws a classed condition_error, unwinding
-// through every destructor, before the stack runs out.
+// (Interpret::parseTerm, sortFromASTNode) and printing a term
+// (Logic::printTerm_, Logic::pp) recurse once per level, so a deep enough
+// input overflows the C stack. A fixed depth cannot prevent that: a level
+// costs from about 128 bytes (-O2) to about 4 KB (gcc ASan with LTO), stacks
+// run from 512 KB to 64 MB, and a chain of define-funs builds a term of any
+// depth from text three levels deep. So patch rule 18 has each of those
+// functions call check_stack() first, which measures what is left and throws
+// a classed condition_error, unwinding through every destructor, before the
+// stack runs out. Rule 26 does the same for the other printers and the
+// interpolators; the recursion smt_check() and the option values reach is
+// iterative instead (rules 20 to 25, #96).
 //
 // The budget comes from R: Cstack_info() is API, and R_CStackLimit and its
 // relatives are not. Each SMT entry point arms a StackGuard with what is left
@@ -165,7 +167,7 @@ class StackGuard {
 public:
     // `budget` is the number of bytes R says are left, or NaN where R does
     // not know (Cstack_info() gives NA); then the operating system's own
-    // figure for this thread's stack is used, and failing that 1 MB.
+    // figure for this thread's stack is used, and failing that kStackFallback.
     explicit StackGuard(double budget);
     ~StackGuard();
     StackGuard(StackGuard const &) = delete;
@@ -180,6 +182,13 @@ private:
 // checks and for the throw itself.
 constexpr std::uintptr_t kStackReserve = 256 * 1024;
 
+// The stack StackGuard assumes when neither R nor the operating system will
+// say (#112). 1 MB is the smallest main-thread stack of the platforms the
+// package is built for (Windows' default), and the guard only needs a figure
+// no larger than the real one: too small refuses deep input early, too large
+// would let it crash.
+constexpr std::uintptr_t kStackFallback = 1024 * 1024;
+
 namespace detail {
 // The armed guard: the frame address at arming, and how many bytes below it
 // a guarded function may start. Zero `base` means unarmed. A plain struct, not
@@ -192,6 +201,13 @@ struct StackState {
 inline StackState stack_state = {0, 0};
 
 [[noreturn]] void stack_exhausted();
+
+// How many bytes below the arming frame a guarded function may start, for
+// `budget` from R (NaN where R does not know) and the operating system's
+// figure (0 where it will not say, and read only when R does not know): the
+// budget less kStackReserve, never negative, with kStackFallback for the
+// budget when neither knows. StackGuard's arithmetic, apart for the tests.
+std::uintptr_t usable_stack(double budget, std::uintptr_t os_remaining);
 
 inline std::uintptr_t frame_address() {
 #if defined(__GNUC__) || defined(__clang__)

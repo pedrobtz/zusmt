@@ -116,7 +116,9 @@ test_that("sat_limit() bounds every solve of sat_solutions(), not only the first
   # 2 to 43, so the first model (1 true) costs no conflicts; blocking it
   # leaves the pigeonhole, which needs many. CaDiCaL resets limits after
   # each solve, and only the first solve was bounded.
-  shifted <- lapply(pigeonhole(7, 6), function(clause) c(1, clause + sign(clause)))
+  shifted <- lapply(pigeonhole(7, 6), function(clause) {
+    c(1, clause + sign(clause))
+  })
 
   s <- sat_solver(shifted)
   sat_limit(s, "conflicts", 0)
@@ -136,4 +138,57 @@ test_that("sat_limit() bounds every solve of sat_solutions(), not only the first
   generous <- sat_solver(shifted)
   sat_limit(generous, "conflicts", 1e6)
   expect_true(sat_complete(sat_solutions(generous, vars = 1)))
+})
+
+test_that("sat_solutions(limit = 0) consumes pending limits too (#105)", {
+  for (name in c("conflicts", "decisions")) {
+    # the control: the limit, left pending, stops the next solve
+    held <- sat_solver(pigeonhole(8, 7))
+    sat_limit(held, name, 0)
+    expect_equal(sat_status(sat_solve(held)), "unknown")
+
+    s <- sat_solver(pigeonhole(8, 7))
+    sat_limit(s, name, 0)
+    sols <- sat_solutions(s, limit = 0)
+    expect_equal(sat_n_solutions(sols), 0L)
+    expect_false(sat_complete(sols))
+    expect_length(.Call(zusat_limits_pending, s), 0L)
+    expect_equal(sat_status(sat_solve(s)), "unsat")
+  }
+})
+
+test_that("an enumeration leaves no limit pending, whatever its limit (#105)", {
+  for (limit in c(0, 1, Inf)) {
+    s <- sat_solver(list(c(1, 2)))
+    sat_limit(s, "conflicts", 5)
+    sat_limit(s, "decisions", 7)
+    sat_solutions(s, limit = limit)
+    expect_length(.Call(zusat_limits_pending, s), 0L)
+  }
+})
+
+test_that("a limit consumed by sat_solve() or sat_simplify() does not bound sat_solutions() (#116)", {
+  # A limit lasts one solve. One spent by an earlier sat_solve() or
+  # sat_simplify() must not be applied again to the enumeration after it,
+  # or the pigeonhole below stops as unknown on its first conflict.
+  shifted <- lapply(pigeonhole(7, 6), function(clause) c(1, clause + sign(clause)))
+
+  solved <- sat_solver(shifted)
+  sat_limit(solved, "conflicts", 0)
+  sat_solve(solved)
+  sols <- sat_solutions(solved, vars = 1)
+  expect_identical(sat_n_solutions(sols), 1L)
+  expect_true(sat_complete(sols))
+
+  # For sat_simplify(), variable 1 must not be pure: in `shifted` it is, so
+  # inprocessing eliminates it with every clause it is in, and the
+  # enumeration then needs no conflicts with or without a limit. The extra
+  # clause keeps it, and the first model (1 and 44 true) still costs none.
+  kept <- c(shifted, list(c(-1, 44)))
+  simplified <- sat_solver(kept)
+  sat_limit(simplified, "conflicts", 0)
+  expect_identical(sat_simplify(simplified), "unknown")
+  sols <- sat_solutions(simplified, vars = 1)
+  expect_identical(sat_n_solutions(sols), 1L)
+  expect_true(sat_complete(sols))
 })

@@ -116,10 +116,10 @@ aux_ranges <- function(solver) {
   if (is.null(ranges)) matrix(integer(), ncol = 2L) else ranges
 }
 
-record_aux <- function(solver, from, to) {
-  state <- solver_state(solver)
-  state$aux <- rbind(aux_ranges(solver), c(as.integer(from), as.integer(to)))
-  invisible(solver)
+# The ranges with one more appended, for add_clauses() to bind once the
+# encoding's clauses are in.
+with_aux <- function(solver, from, to) {
+  rbind(aux_ranges(solver), c(as.integer(from), as.integer(to)))
 }
 
 # Refuse a user literal over an auxiliary variable. An encoding allocates its
@@ -153,10 +153,12 @@ check_not_aux <- function(solver, lits, arg) {
 
 # Add already-validated clauses. Internal: sat_solutions() blocks models over
 # auxiliary variables too, which a user call must not do.
-add_clauses <- function(solver, clauses) {
-  for (cl in clauses) {
-    .Call(zusat_add_clause, solver, cl)
-  }
+#
+# One .Call for the batch and, if given, its auxiliary ranges `aux`: an R
+# loop of one .Call per clause let an interrupt between two leave part of a
+# batch added and its auxiliaries unrecorded (#103).
+add_clauses <- function(solver, clauses, aux = NULL) {
+  .Call(zusat_add_clauses, solver, clauses, aux)
   invisible(solver)
 }
 
@@ -188,6 +190,9 @@ as_variables <- function(x, arg = "vars") {
 #' already learned.
 #'
 #' The underlying solver is released when the handle is garbage collected.
+#' A solver lives in the session that created it: one saved with
+#' [saveRDS()] or [save()] comes back without its solver, and every call on
+#' it is an error.
 #'
 #' @param formula Optional list of clauses to seed the solver with, as in
 #'   [sat_add()]. Equivalent to creating an empty solver and adding them.
@@ -202,7 +207,10 @@ as_variables <- function(x, arg = "vars") {
 #' sat_add(s, -2)
 #' sat_solve(s)
 sat_solver <- function(formula = NULL) {
-  solver <- .Call(zusat_solver_new, new.env(parent = emptyenv()))
+  state <- new.env(parent = emptyenv())
+  # bound here so that add_clauses() only ever rebinds it
+  state$aux <- matrix(integer(), ncol = 2L)
+  solver <- .Call(zusat_solver_new, state)
   if (!is.null(formula)) {
     sat_add(solver, formula)
   }
@@ -211,9 +219,26 @@ sat_solver <- function(formula = NULL) {
 
 #' @export
 print.zusmt_sat_solver <- function(x, ...) {
+  # Both counts are read before anything is printed, so a handle that cannot
+  # answer prints one line saying why, rather than its header and then an
+  # error: one restored by readRDS() has no address (#114), and one CaDiCaL
+  # refused a call on part-way through is refused by every call (#99).
+  counts <- tryCatch(
+    list(vars = sat_n_vars(x), clauses = sat_n_clauses(x)),
+    error = function(e) e
+  )
+  if (inherits(counts, "error")) {
+    reason <- if (inherits(counts, "zusmt_sat_unusable")) {
+      "CaDiCaL refused a call part-way through"
+    } else {
+      conditionMessage(counts)
+    }
+    cat(sprintf("<zusmt_sat_solver> (unusable: %s)\n", reason))
+    return(invisible(x))
+  }
   cat(sprintf("<zusmt_sat_solver> %s\n", sat_signature()))
-  cat(sprintf("  variables:      %d\n", sat_n_vars(x)))
-  cat(sprintf("  active clauses: %s\n", format(sat_n_clauses(x))))
+  cat(sprintf("  variables:      %d\n", counts$vars))
+  cat(sprintf("  active clauses: %s\n", format(counts$clauses)))
   invisible(x)
 }
 
@@ -223,8 +248,9 @@ print.zusmt_sat_solver <- function(x, ...) {
 #' "variable i is true", a negative number `-i` is its negation. No
 #' terminating zero is needed; it is added internally.
 #'
-#' Every clause is checked before any is added, so an error part-way through
-#' a list leaves the solver as it was.
+#' Every clause is checked before any is added, and a list is added in one
+#' call, so an error or an interrupt part-way through it leaves the solver as
+#' it was.
 #'
 #' @param solver A `zusmt_sat_solver` from [sat_solver()].
 #' @param x Either one clause, as a numeric vector of non-zero literals, or
@@ -281,13 +307,31 @@ sat_solve <- function(x, assumptions = integer(), ...) {
   UseMethod("sat_solve")
 }
 
+# Called from C by interrupt_site() in src/zusat.c when the test hook fires
+# there (#80): what a user interrupt does at that point, R's "interrupt"
+# condition and, if nothing handles it, a return to the top level. Nothing
+# arms the hook outside the tests.
+signal_test_interrupt <- function() {
+  signalCondition(structure(
+    class = c("interrupt", "condition"),
+    list(message = "interrupted by the SAT test hook", call = NULL)
+  ))
+  invokeRestart("abort")
+}
+
+# One solve, as its status. `constraint` and `limits` bind this solve only,
+# and go in its .Call so nothing is left pending if it is stopped (#104).
+solve_status <- function(x, assumptions, constraint = NULL, limits = NULL) {
+  .Call(zusat_solve, x, assumptions, constraint, limits)
+}
+
 #' @rdname sat_solve
 #' @export
 sat_solve.zusmt_sat_solver <- function(x, assumptions = integer(), ...) {
   assumptions <- as_literals(assumptions, "assumptions")
   check_not_aux(x, assumptions, "assumptions")
   started <- proc.time()[["elapsed"]]
-  status <- .Call(zusat_solve, x, assumptions)
+  status <- solve_status(x, assumptions)
   elapsed <- proc.time()[["elapsed"]] - started
 
   new_solution(
@@ -391,6 +435,13 @@ sat_n_clauses <- function(solver) {
 #' Each option has a range, and a value outside it is an error. CaDiCaL itself
 #' would clamp it to the nearest bound without saying so.
 #'
+#' Three options cannot be set, and setting one is an error of class
+#' `zusmt_sat_unsupported_option`: `"factor"`, `"factorcheck"` and
+#' `"checkfrozen"`. `"factor"` has CaDiCaL add variables of its own, which
+#' [sat_n_vars()] would count as yours and which no later clause may use, and
+#' it and the other two make CaDiCaL refuse literals that zusmt accepts, which
+#' leaves the solver unusable. Reading them is allowed.
+#'
 #' @param solver A `zusmt_sat_solver`.
 #' @param name A single option name.
 #' @param value A whole number to set, within the option's range. When
@@ -413,6 +464,24 @@ sat_option <- function(solver, name, value) {
   }
   if (missing(value)) {
     return(.Call(zusat_get_option, solver, name))
+  }
+  # factor (bounded variable addition) introduces extension variables: CaDiCaL
+  # counts them in sat_n_vars(), and refuses any literal over them, or over a
+  # variable not declared first. factorcheck = 2 and checkfrozen refuse
+  # literals the same way. None of that fits an API that numbers variables
+  # implicitly, and a refusal part-way through a clause leaves the solver
+  # unusable (#99, #102).
+  if (name %in% c("factor", "factorcheck", "checkfrozen")) {
+    raise_condition(
+      "zusmt_sat_unsupported_option",
+      sprintf(
+        paste0(
+          "option '%s' cannot be set: it makes CaDiCaL add variables of its ",
+          "own or refuse literals zusmt accepts"
+        ),
+        name
+      )
+    )
   }
   # Validated before as.integer(), which would turn 1.9 into 1 and NA or an
   # overflow into NA_integer_ -- each a stored value nobody asked for.

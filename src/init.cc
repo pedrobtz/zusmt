@@ -28,6 +28,7 @@ extern "C" SEXP C_probe_poll_then_check(void);
 extern "C" SEXP C_throw_from_cpp(void);
 extern "C" SEXP C_max_nesting(void);
 extern "C" SEXP C_os_stack_remaining(void);
+extern "C" SEXP C_stack_usable(SEXP budget, SEXP os_figure);
 extern "C" SEXP C_address_sanitized(void);
 
 static R_CallMethodDef const CallEntries[] = {
@@ -49,11 +50,12 @@ static R_CallMethodDef const CallEntries[] = {
     {"C_throw_from_cpp", (DL_FUNC) &C_throw_from_cpp, 0},
     {"C_max_nesting", (DL_FUNC) &C_max_nesting, 0},
     {"C_os_stack_remaining", (DL_FUNC) &C_os_stack_remaining, 0},
+    {"C_stack_usable", (DL_FUNC) &C_stack_usable, 2},
     {"C_address_sanitized", (DL_FUNC) &C_address_sanitized, 0},
     // SAT (CaDiCaL)
     {"zusat_solver_new", (DL_FUNC) &zusat_solver_new, 1},
-    {"zusat_add_clause", (DL_FUNC) &zusat_add_clause, 2},
-    {"zusat_solve", (DL_FUNC) &zusat_solve, 2},
+    {"zusat_add_clauses", (DL_FUNC) &zusat_add_clauses, 3},
+    {"zusat_solve", (DL_FUNC) &zusat_solve, 4},
     {"zusat_value", (DL_FUNC) &zusat_value, 2},
     {"zusat_failed", (DL_FUNC) &zusat_failed, 2},
     {"zusat_set_option", (DL_FUNC) &zusat_set_option, 3},
@@ -65,7 +67,7 @@ static R_CallMethodDef const CallEntries[] = {
     {"zusat_constraint_failed",(DL_FUNC) &zusat_constraint_failed,1},
     {"zusat_fixed", (DL_FUNC) &zusat_fixed, 2},
     {"zusat_simplify", (DL_FUNC) &zusat_simplify, 1},
-    {"zusat_trace_proof", (DL_FUNC) &zusat_trace_proof, 2},
+    {"zusat_trace_proof", (DL_FUNC) &zusat_trace_proof, 3},
     {"zusat_close_proof", (DL_FUNC) &zusat_close_proof, 1},
     {"zusat_tracing_proof", (DL_FUNC) &zusat_tracing_proof, 1},
     {"zusat_conclude", (DL_FUNC) &zusat_conclude, 1},
@@ -77,6 +79,9 @@ static R_CallMethodDef const CallEntries[] = {
     {"zusat_constraint_pending", (DL_FUNC) &zusat_constraint_pending, 1},
     {"zusat_reserve", (DL_FUNC) &zusat_reserve, 2},
     {"zusat_limits_pending", (DL_FUNC) &zusat_limits_pending, 1},
+    {"zusat_limits_take", (DL_FUNC) &zusat_limits_take, 1},
+    {"zusat_usable", (DL_FUNC) &zusat_usable, 1},
+    {"zusat_arm_test_interrupt", (DL_FUNC) &zusat_arm_test_interrupt, 1},
     {NULL, NULL, 0}
 };
 

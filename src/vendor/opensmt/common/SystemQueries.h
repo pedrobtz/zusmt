@@ -45,25 +45,6 @@ namespace opensmt {
 
 static inline uint64_t memUsed() { return (uint64_t)memReadStat(0) * (uint64_t)getpagesize(); }
 
-#elif defined(__FreeBSD__) || defined(__OSX__) || defined(__APPLE__)
-    static inline uint64_t memUsed()
-    {
-        constexpr std::size_t BUFF_SIZE = 256;
-        char name[BUFF_SIZE];
-        FILE *pipe;
-        char buf[4*BUFF_SIZE];
-        uint64_t value=0;
-        pid_t pid = getpid();
-        snprintf(name, BUFF_SIZE,"ps -o rss -p %d | grep -v RSS", pid);
-        pipe = popen(name, "r");
-        if (pipe)
-        {
-            fgets(buf, 1024, pipe);
-            value = 1024 * strtoul(buf, NULL, 10);
-            pclose(pipe);
-        }
-        return value;
-    }
 #else // stub to support every platform
     static inline uint64_t memUsed() {return 0; }
 #endif

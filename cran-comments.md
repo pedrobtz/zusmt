@@ -1,110 +1,95 @@
 ## Submission
 
-First submission of zusmt.
+This is a first submission. zusmt bundles two solvers, OpenSMT for
+satisfiability modulo theories and CaDiCaL for Boolean satisfiability, so
+that R users can solve either kind of problem without installing a solver
+binary. Version 0.2.0 is the first version offered to CRAN: 0.1.0 was
+published on r-universe only, and 0.2.0 adds the Boolean satisfiability
+functions of the former `zusat` package (never on CRAN either) and the fixes
+from a review of both halves.
 
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
 
-```
-* checking installed package size ... NOTE
-  installed size is 56.1Mb
-    sub-directories of 1Mb or more:
-      libs  55.9Mb
-```
+* This is a new submission.
 
-The package bundles the OpenSMT satisfiability modulo theories solver (87
-translation units of C++), which is the whole point of the package: it exists
-so that solving does not require a separately installed solver binary. The
-size is almost entirely the compiled solver in `libs/`, and there is no
-subset of it that could be dropped while leaving a working solver.
-
-**The source package is 0.5Mb, and 96% of the installed size is debug
-information.** Measuring the sections of the 62.0Mb `zusmt.so` produced by the
-GCC container:
-
-```
-   34.9Mb  .debug_info
-   11.1Mb  .debug_loclists
-    6.5Mb  .debug_str
-    6.8Mb  other .debug_* sections
-  -------
-   59.3Mb  debug sections  (96%)
-    2.7Mb  everything else, of which .text is 1.9Mb
-```
-
-That 2.7Mb is the real footprint of the compiled solver, and it agrees with
-the platforms that do not carry DWARF in the shared object: the same sources
-install at 2.5Mb on macOS, and the r-devel clang container reports no size
-note at all. The difference is `-g` in R's default `CXXFLAGS` applied to 87
-translation units of template-heavy C++, not anything the package chooses.
-
-GMP is linked dynamically (`-lgmpxx -lgmp`), so it contributes nothing to the
-figure.
+`R CMD check` also reports the installed size, as INFO, on the Linux
+builders: 94Mb on Ubuntu with R release, of which 93Mb is `libs/`. Nearly
+all of that is the DWARF debug information that `-g` in R's default
+`CXXFLAGS` puts into the shared object, over 87 translation units of
+template-heavy C++ from OpenSMT and 94 from CaDiCaL. The same sources
+install at 4.4Mb on macOS and 5.7Mb on Windows, and the source package is
+1.2Mb. GMP is linked dynamically (`-lgmpxx -lgmp`), so it adds nothing.
 
 We have deliberately not stripped the library or overridden the compiler
-flags to reduce this: the flags belong to the builder, and a package that
-quietly discards debug information is worse to debug when it does fail on a
-platform we cannot test.
+flags: the flags belong to the builder, and a package that discards debug
+information is harder to debug when it fails on a platform we cannot test.
 
 ## Bundled third-party sources
 
 `src/vendor/opensmt/` contains OpenSMT v2.9.2 (commit 34bc1b8), which is MIT
-licensed, as is this package. The bundled copyright notices — OpenSMT's and
-MiniSat's, which OpenSMT itself bundles — are reproduced in `LICENSE.note`,
-and the OpenSMT authors are credited in `Authors@R` as contributors and
+licensed, as is this package. The bundled copyright notices, OpenSMT's and
+those of the MiniSat code inside it, are reproduced in `LICENSE.note`, and
+the OpenSMT authors are credited in `Authors@R` as contributors and
 copyright holders.
 
-The import is scripted rather than manual (`tools/vendor.sh`), and the version
-and commit are recorded in `tools/vendor/manifest.tsv`. The vendored sources
-carry a small set of mechanical patches, applied by `tools/patches/opensmt.sh`, so
-that the solver behaves as a library inside R rather than as a command-line
-program:
+`src/vendor/cadical/` contains the CaDiCaL SAT solver 3.1.1 (commit
+`601d873`), by Armin Biere and colleagues, which is MIT licensed. Its
+licence is in `inst/CADICAL_LICENSE` and `LICENSE.note`, its seven
+copyright holders are credited in `Authors@R`, and `inst/COPYRIGHTS` records
+both bundled trees. It is bundled because there is no CaDiCaL system package
+on the platforms CRAN builds for.
 
-* console output goes through `Rprintf`/`REprintf` rather than to `stdout` or
-  `stderr` directly;
-* `exit()` and `abort()` are replaced by C++ exceptions, which the package's
-  entry points convert into R conditions;
-* the system random number generator is replaced by a self-contained one, so
-  the package does not touch R's RNG stream;
-* the solver's own search-termination check also asks whether R has a pending
-  interrupt, so a long solve can be interrupted.
+Both imports are scripted (`tools/vendor.sh`, `tools/vendor-cadical.sh`),
+and `src/vendor/PROVENANCE` records each tree's upstream, tag, commit and
+patch script. The patches are mechanical rewrites, applied by
+`tools/patches/opensmt.sh` and `tools/patches/cadical.sh`, so that the
+solvers behave as libraries inside R rather than as command-line programs:
 
-Each patch is a rule that asserts it changed something, so that a future
-version of OpenSMT in which a call site has moved fails the re-import rather
-than silently leaving the old behaviour in place.
+* console output goes through `Rprintf`/`REprintf` rather than to `stdout`
+  or `stderr` directly;
+* `exit()` and `abort()` become C++ exceptions or `Rf_error()`, which the
+  package's entry points turn into R conditions;
+* OpenSMT's use of the system random number generator is replaced by a
+  self-contained one, so the package does not touch R's RNG stream;
+* the search loops also ask whether R has a pending interrupt, so a long
+  solve can be interrupted;
+* no subprocess call is compiled: CaDiCaL's reader for compressed files
+  no longer calls `popen()`, and OpenSMT's macOS memory report no longer
+  runs `ps`;
+* the recursive functions in OpenSMT that deep input reaches are made
+  iterative or guarded against the C stack, so deep input is an R error
+  rather than a crash;
+* portability fixes for Windows (LLP64, missing POSIX headers) and for
+  `-Wpedantic`, and one accessor added to CaDiCaL's C API so that the
+  package can number LRAT proofs as the CNF does.
 
-`src/vendor/cadical/` contains the CaDiCaL SAT solver 3.1.1 (commit `601d873`), by
-Armin Biere and colleagues, from the former `zusat` package, which joined this
-one in 0.2.0. It is MIT licensed. Its licence is in `inst/CADICAL_LICENSE` and
-`LICENSE.note`, its seven copyright holders are credited in `Authors@R`, and
-`inst/COPYRIGHTS` records both bundled trees. It is bundled because there is no
-CaDiCaL system package on the platforms CRAN builds for. `tools/vendor-cadical.sh`
-imports it, and `tools/patches/cadical.sh` rewrites it in the same
-spirit as OpenSMT's patches: console output to `Rprintf`/`REprintf`,
-`abort()`/`exit()` to `Rf_error`, the fork/exec compressed-file code compiled
-out, the `#include <time.h>` that `resources.cpp` relies on added,
-`walk.hpp`'s packed `ClauseOrBinary` made to fit on 64-bit Windows, and the
-final newline `citten.c` lacks added.
-The two solvers share one shared object with hidden visibility, which exports
-only `R_init_zusmt`.
+Each rewrite asserts that it matched what it expected, so a future upstream
+version in which a call site has moved fails the re-import rather than
+silently leaving the old behaviour in place. The two solvers share one
+shared object with hidden visibility, which exports only `R_init_zusmt`.
 
 ## Method references
 
-The bundled solver is described in the reference given in `Description`. There
-is no separate publication describing this R interface.
+The bundled SMT solver is described in the reference given in
+`Description`. There is no separate publication describing this R
+interface.
 
 ## Test environments
 
-Checked with `--as-cran` on:
+Checked with `--as-cran` by the package's GitHub Actions CI:
 
-* macOS (release), Windows (release), Ubuntu (release and oldrel-1) — GitHub
-  Actions runners
-* Debian/Ubuntu containers matching CRAN's r-devel flavours: clang 23,
-  clang 22 and GCC 16
-* R built `--disable-long-double` (NOLD)
+* macOS, Windows and Ubuntu with R release; Ubuntu with R oldrel-1; Windows
+  with R devel
+* the R-hub containers matching CRAN's r-devel flavours: `clang23`,
+  `ubuntu-clang` and `ubuntu-gcc16`
+* `nold` (R built `--disable-long-double`) and `nosuggests`
 
-The compiled code is additionally checked under AddressSanitizer and
-UndefinedBehaviorSanitizer (on both clang and GCC containers), valgrind,
-gctorture, rchk and link-time optimisation. The `nosuggests` flavour is also
-checked.
+The compiled code is also checked under AddressSanitizer and
+UndefinedBehaviorSanitizer (clang and GCC), valgrind, `gctorture`, rchk and
+link-time optimisation.
+
+## Reverse dependencies
+
+None: the package is not yet on CRAN.

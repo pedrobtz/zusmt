@@ -1,7 +1,7 @@
 Package: zusmt
 Title: Satisfiability Modulo Theories and Boolean Satisfiability with
     'OpenSMT' and 'CaDiCaL'
-Version: 0.1.0.9000
+Version: 0.2.0
 Authors@R: c(
     person("Pedro", "Baltazar", , "pedrobtz@gmail.com", role = c("aut", "cre", "cph")),
     person("OpenSMT authors", role = c("ctb", "cph"),
@@ -24,23 +24,27 @@ Authors@R: c(
 Description: Solve satisfiability modulo theories (SMT) problems using the
     bundled 'OpenSMT' solver, described in Hyvärinen, Marescotti, Alt and
     Sharygina (2016) <doi:10.1007/978-3-319-40970-2_35>. Problems are written
-    in the 'SMT-LIB' standard language and answers come back as R values,
-    with model values carrying the solver's exact rational alongside the
-    double. Supported theories include uninterpreted functions, linear integer
-    and real arithmetic and their combinations, difference logic, and arrays.
-    Also solves Boolean satisfiability (SAT) problems in the DIMACS
-    convention with the bundled 'CaDiCaL' solver, a conflict-driven clause
-    learning solver, with incremental solving, solving under assumptions,
-    enumeration of models, cardinality constraints, and 'DRAT' and 'LRAT'
-    proofs of unsatisfiability. Both solvers are compiled into the package,
-    so no separately installed solver binary is required.
+    in the SMT-LIB standard language and answers come back as 'R' values, with
+    model values carrying the solver's exact rational alongside the double.
+    Supported theories include uninterpreted functions, linear integer and
+    real arithmetic and their combinations, difference logic, and arrays.
+    Also solves Boolean satisfiability (SAT) problems with the bundled
+    'CaDiCaL' solver, a conflict-driven clause learning solver, with
+    incremental solving, solving under assumptions, enumeration of models,
+    cardinality constraints, and proofs of unsatisfiability in the deletion
+    resolution asymmetric tautology (DRAT) and linear resolution asymmetric
+    tautology (LRAT) formats. Formulas are read and written in the
+    conjunctive normal form format of the Center for Discrete Mathematics and
+    Theoretical Computer Science (DIMACS). Both solvers are compiled into the
+    package, so no separately installed solver binary is required.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Suggests: 
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 URL: https://pedrobtz.github.io/zusmt/

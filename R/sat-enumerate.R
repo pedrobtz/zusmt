@@ -32,7 +32,8 @@
 #'   one is pending is an error.
 #'
 #'   Limits set with [sat_limit()] before the call bound each solve of the
-#'   enumeration, each with the full budget, and are not retained afterwards.
+#'   enumeration, each with the full budget, and are not retained afterwards,
+#'   even when no solve runs (`limit = 0`).
 #'   A solve that reaches one ends the enumeration as incomplete.
 #' @param ... Passed to methods.
 #' @return A [zusmt_sat_solutions] object: a data frame with one row per variable
@@ -87,6 +88,23 @@ sat_solutions.default <- function(
 #' modifies it: afterwards it holds the original formula plus a clause ruling
 #' out every model found. That is occasionally what you want and usually not,
 #' so pass the formula instead when the solver is still needed.
+#'
+#' @section Interrupted enumerations:
+#'
+#' An enumeration stopped part-way, by an interrupt, a [setTimeLimit()] or
+#' any other error, has already blocked the models it found. So they leave
+#' with the error, as its `solutions` field: a [zusmt_sat_solutions] object
+#' with `complete` `FALSE`. An interrupt arrives as an error of class
+#' `zusmt_sat_interrupted`; other errors keep their class. Every model the
+#' solver has blocked is among them, and the last may not have been blocked
+#' yet, so enumerating again from the solver finds the rest:
+#'
+#' ```r
+#' first <- tryCatch(sat_solutions(s, limit = Inf), error = function(e) e)
+#' rest <- sat_solutions(s, limit = Inf)
+#' ```
+#'
+#' Neither the `constraint` nor a [sat_limit()] is left pending on the solver.
 #' @export
 sat_solutions.zusmt_sat_solver <- function(
   x,
@@ -126,10 +144,13 @@ sat_solutions.zusmt_sat_solver <- function(
 
   # CaDiCaL resets limits after every solve, so a sat_limit() set before the
   # enumeration bounded its first solve and not the rest (#63). Each solve
-  # gets the limits that were pending when the enumeration began.
-  limits <- .Call(zusat_limits_pending, x)
+  # gets the limits that were pending when the enumeration began. They are
+  # taken off the solver here, so they are consumed even if nothing solves:
+  # with limit = 0, or an interrupt before the first solve (#105).
+  limits <- .Call(zusat_limits_take, x)
 
   found <- list()
+  this_vars <- integer()
   # Not "unsat": with limit = 0 the loop never runs and nothing has been
   # established, so claiming unsatisfiability would be a result we never
   # computed. The first solve overwrites this with what it actually found.
@@ -139,62 +160,96 @@ sat_solutions.zusmt_sat_solver <- function(
   # proves nothing about the models not yet found.
   stopped <- "limit"
 
-  while (length(found) < limit) {
-    for (name in names(limits)) {
-      .Call(zusat_limit, x, name, limits[[name]])
-    }
-    if (!is.null(constraint)) {
-      .Call(zusat_constrain, x, constraint)
-    }
-    sol <- sat_solve(x, assumptions = assumptions)
-    if (!sat_is_sat(sol)) {
-      # The first solve decides the status; a later one going unsat just
-      # means the models ran out.
-      if (length(found) == 0L) {
-        status <- sat_status(sol)
-      }
-      stopped <- if (identical(sat_status(sol), "unsat")) {
-        "exhausted"
-      } else {
-        "unknown"
-      }
-      break
-    }
-    status <- "sat"
-
-    # Default the projection on the first iteration, once the solver has seen
-    # the whole formula and knows how many variables there are.
-    this_vars <- if (is.null(vars)) seq_len(sat_n_vars(x)) else vars
-    value <- sat_value(x, this_vars)
-    # NA is a projected variable above sat_n_vars(), one the solver has never
-    # seen and so is free. Fixing it to FALSE keeps each reported assignment
-    # concrete; TRUE is still reachable, because the blocking clause below
-    # rules out only the one combination just reported.
-    value[is.na(value)] <- FALSE
-
-    found[[length(found) + 1L]] <- value
-
-    if (length(this_vars) == 0L) {
-      # Nothing to project onto, so there is exactly one distinct answer and
-      # no clause that could block it.
-      stopped <- "exhausted"
-      break
-    }
-
-    # Block this assignment: at least one projected variable must differ.
-    # Added directly: the default projection includes auxiliary variables,
-    # which sat_add() rightly refuses from a caller.
-    add_clauses(x, list(ifelse(value, -this_vars, this_vars)))
+  # Each model is blocked in the solver as it is found, and blocking clauses
+  # cannot be taken back, so an enumeration stopped part-way must still hand
+  # over what it found, or a later enumeration silently misses those models
+  # (#104). An interrupt becomes an error of class zusmt_sat_interrupted, and
+  # any error leaves with the models found so far as its `solutions`. The
+  # loop is tryCatch()'s promise, so it assigns in this frame and the
+  # handlers see how far it got.
+  so_far <- function() {
+    new_solutions(
+      found,
+      vars_used = if (length(found)) this_vars else integer(),
+      status = if (length(found)) "sat" else status,
+      stopped = "interrupted"
+    )
   }
+  tryCatch(
+    {
+      while (length(found) < limit) {
+        # The limits and the constraint go in the solve's own call, so an
+        # interrupt cannot leave them pending for the caller's next solve.
+        result <- solve_status(x, assumptions, constraint, limits)
+        if (!identical(result, "sat")) {
+          # The first solve decides the status; a later one going unsat just
+          # means the models ran out.
+          if (length(found) == 0L) {
+            status <- result
+          }
+          stopped <- if (identical(result, "unsat")) {
+            "exhausted"
+          } else {
+            "unknown"
+          }
+          break
+        }
+        status <- "sat"
 
-  # stopped stays "limit" when the loop hit the cap, including limit = 0
-  # where nothing was even attempted: whether more models exist is unknown
-  # without another solve.
-  new_solutions(
-    found,
-    vars_used = if (length(found)) this_vars else integer(),
-    status = status,
-    stopped = stopped
+        # Default the projection on the first iteration, once the solver has
+        # seen the whole formula and knows how many variables there are.
+        this_vars <- if (is.null(vars)) seq_len(sat_n_vars(x)) else vars
+        value <- sat_value(x, this_vars)
+        # NA is a projected variable above sat_n_vars(), one the solver has
+        # never seen and so is free. Fixing it to FALSE keeps each reported
+        # assignment concrete; TRUE is still reachable, because the blocking
+        # clause below rules out only the one combination just reported.
+        value[is.na(value)] <- FALSE
+
+        found[[length(found) + 1L]] <- value
+
+        if (length(this_vars) == 0L) {
+          # Nothing to project onto, so there is exactly one distinct answer
+          # and no clause that could block it.
+          stopped <- "exhausted"
+          break
+        }
+
+        # Block this assignment: at least one projected variable must differ.
+        # Added directly: the default projection includes auxiliary variables,
+        # which sat_add() rightly refuses from a caller.
+        add_clauses(x, list(ifelse(value, -this_vars, this_vars)))
+      }
+
+      # stopped stays "limit" when the loop hit the cap, including limit = 0
+      # where nothing was even attempted: whether more models exist is
+      # unknown without another solve.
+      new_solutions(
+        found,
+        vars_used = if (length(found)) this_vars else integer(),
+        status = status,
+        stopped = stopped
+      )
+    },
+    interrupt = function(cnd) {
+      stop(errorCondition(
+        sprintf(
+          paste(
+            "sat_solutions() was interrupted after %d model%s;",
+            "they are in the condition's `solutions`"
+          ),
+          length(found),
+          if (length(found) == 1L) "" else "s"
+        ),
+        solutions = so_far(),
+        class = c("zusmt_sat_interrupted", "zusmt_error"),
+        call = NULL
+      ))
+    },
+    error = function(cnd) {
+      cnd$solutions <- so_far()
+      stop(cnd)
+    }
   )
 }
 
@@ -297,6 +352,8 @@ format.zusmt_sat_solutions <- function(x, ...) {
       ""
     } else if (identical(attr(x, "stopped", exact = TRUE), "unknown")) {
       ", search stopped before exhausting the models"
+    } else if (identical(attr(x, "stopped", exact = TRUE), "interrupted")) {
+      ", interrupted"
     } else {
       ", stopped at limit"
     }

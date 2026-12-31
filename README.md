@@ -137,4 +137,4 @@ instead of calling `exit()`, and stops when you interrupt it.
 CaDiCaL 3.1.1, under `src/vendor/cadical/`, imported by `tools/vendor-cadical.sh` and recorded in
 `tools/vendor/cadical/`. CaDiCaL is MIT licensed too (`inst/CADICAL_LICENSE`), and is rewritten
 mechanically by `tools/patches/cadical.sh` in the same way: output to R's console, fatal
-paths to R errors, and no fork or exec.
+paths to R errors, and no `popen`.

@@ -24,8 +24,9 @@ Clauses use DIMACS conventions: a positive number \code{i} is the literal
 terminating zero is needed; it is added internally.
 }
 \details{
-Every clause is checked before any is added, so an error part-way through
-a list leaves the solver as it was.
+Every clause is checked before any is added, and a list is added in one
+call, so an error or an interrupt part-way through it leaves the solver as
+it was.
 }
 \examples{
 s <- sat_solver()

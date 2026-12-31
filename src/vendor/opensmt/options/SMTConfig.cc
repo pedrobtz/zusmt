@@ -90,131 +90,162 @@ namespace opensmt {
       strval = strdup(s); // TODO memory leak
   }
 
-  ConfValue::ConfValue(const ASTNode& s_expr_n) {
-      zusmt::check_stack();  /* zusmt: patch rule 18 */
+  // zusmt: patch rule 22 -- ConfValue's walkers without recursion (#96).
+  // Each helper does one level, queueing a list's elements for its caller's
+  // loop, so a value of any depth is built, copied, printed and freed with no
+  // more stack than a flat one.
+  namespace {
+  using ZusmtFromAst = std::vector<std::pair<ConfValue *, ASTNode const *>>;
+  using ZusmtCopy = std::vector<std::pair<ConfValue *, ConfValue const *>>;
+
+  // One level of ConfValue(const ASTNode&). A list's elements start empty.
+  void zusmtFromAst(ConfValue & v, const ASTNode& s_expr_n, ZusmtFromAst & pending) {
       if (s_expr_n.getType() == SEXPRL_T) {
-          type = O_LIST;
-          configs = new std::list<ConfValue*>;
-          for (auto i = s_expr_n.children->begin(); i != s_expr_n.children->end(); i++)
-              configs->push_back(new ConfValue(**i));
+          v.type = O_LIST;
+          v.configs = new std::list<ConfValue*>;
+          for (auto i = s_expr_n.children->begin(); i != s_expr_n.children->end(); i++) {
+              v.configs->push_back(new ConfValue());
+              pending.push_back({v.configs->back(), *i});
+          }
       }
       else if (s_expr_n.getType() == SYM_T) {
-          type   = O_SYM;
-          strval = strdup(s_expr_n.getValue());
+          v.type   = O_SYM;
+          v.strval = strdup(s_expr_n.getValue());
       }
       else if (s_expr_n.getType() == SPECC_T) {
           ASTNode& spn = **(s_expr_n.children->begin());
           if (spn.getType() == NUM_T) {
-            type = O_NUM;
-            numval = atoi(spn.getValue());
+            v.type = O_NUM;
+            v.numval = atoi(spn.getValue());
           }
           else if (spn.getType() == DEC_T) {
-              type = O_DEC;
+              v.type = O_DEC;
               char* end;
-              decval = strtod(spn.getValue(), &end);
+              v.decval = strtod(spn.getValue(), &end);
               assert(end != NULL);
           }
           else if (spn.getType() == HEX_T) {
-              type = O_HEX;
+              v.type = O_HEX;
               std::string tmp(spn.getValue());
               tmp.erase(0,2);
               char* end;
-              unumval = strtoul(tmp.c_str(), &end, 16);
+              v.unumval = strtoul(tmp.c_str(), &end, 16);
               assert(end != NULL);
           }
           else if (spn.getType() == BIN_T) {
-              type = O_BIN;
+              v.type = O_BIN;
               std::string tmp(spn.getValue());
               tmp.erase(0,2);
               char* end;
-              unumval = strtoul(tmp.c_str(), &end, 2);
+              v.unumval = strtoul(tmp.c_str(), &end, 2);
               assert(end != NULL);
           }
           else if (spn.getType() == STR_T) {
-              type = O_STR;
-              strval = strdup(spn.getValue());
+              v.type = O_STR;
+              v.strval = strdup(spn.getValue());
           }
           else assert(false);
       }
       else if (s_expr_n.getType() == UATTR_T) {
-          type = O_ATTR;
-          strval = strdup(s_expr_n.getValue());
+          v.type = O_ATTR;
+          v.strval = strdup(s_expr_n.getValue());
       }
       else assert(false); //Not implemented
   }
 
-  ConfValue::ConfValue(const ConfValue& other) {
-      type = other.type;
-      if (type == O_NUM) numval = other.numval;
-      else if (type == O_STR) strval = strdup(other.strval);
-      else if (type == O_DEC) decval = other.decval;
-      else if (type == O_LIST) {
-          configs = new std::list<ConfValue*>;
-          for (ConfValue * value : *other.configs)
-              configs->push_back(new ConfValue(*value));
+  // One level of the copy constructor and of assignment, which copy alike.
+  void zusmtCopy(ConfValue & v, const ConfValue& other, ZusmtCopy & pending) {
+      v.type = other.type;
+      if (v.type == O_NUM) v.numval = other.numval;
+      else if (v.type == O_STR) v.strval = strdup(other.strval);
+      else if (v.type == O_DEC) v.decval = other.decval;
+      else if (v.type == O_LIST) {
+          v.configs = new std::list<ConfValue*>;
+          for (ConfValue * value : *other.configs) {
+              v.configs->push_back(new ConfValue());
+              pending.push_back({v.configs->back(), value});
+          }
       }
-      else if (type == O_SYM)
-          strval = strdup(other.strval);
-      else if (type == O_HEX)
-          unumval = other.unumval;
-      else if (type == O_BIN)
-          unumval = other.unumval;
-      else if (type == O_ATTR)
-          strval = strdup(other.strval);
-      else if (type == O_BOOL)
-          numval = other.numval;
-      else if (type == O_EMPTY)
-          strval = strdup("");
+      else if (v.type == O_SYM)
+          v.strval = strdup(other.strval);
+      else if (v.type == O_HEX)
+          v.unumval = other.unumval;
+      else if (v.type == O_BIN)
+          v.unumval = other.unumval;
+      else if (v.type == O_ATTR)
+          v.strval = strdup(other.strval);
+      else if (v.type == O_BOOL)
+          v.numval = other.numval;
+      else if (v.type == O_EMPTY)
+          v.strval = strdup("");
       else assert(false);
   }
 
-  ConfValue& ConfValue::operator=(const ConfValue& other)
-  {
-      type = other.type;
-      if (type == O_NUM) numval = other.numval;
-      else if (type == O_STR) strval = strdup(other.strval);
-      else if (type == O_DEC) decval = other.decval;
-      else if (type == O_LIST) {
-          configs = new std::list<ConfValue*>;
-          for (ConfValue * value : *other.configs)
-              configs->push_back(new ConfValue(*value));
+  void zusmtCopyAll(ConfValue & v, const ConfValue& other) {
+      ZusmtCopy pending;
+      zusmtCopy(v, other, pending);
+      while (not pending.empty()) {
+          auto [to, from] = pending.back();
+          pending.pop_back();
+          zusmtCopy(*to, *from, pending);
       }
-      else if (type == O_SYM)
-          strval = strdup(other.strval);
-      else if (type == O_HEX)
-          unumval = other.unumval;
-      else if (type == O_BIN)
-          unumval = other.unumval;
-      else if (type == O_ATTR)
-          strval = strdup(other.strval);
-      else if (type == O_BOOL)
-          numval = other.numval;
-      else if (type == O_EMPTY)
-          strval = strdup("");
-      else assert(false);
+  }
+
+  // One level of the destructor. What it owned is freed or queued, and the
+  // value is left owning nothing, so deleting it does not recurse.
+  void zusmtRelease(ConfValue & v, std::vector<ConfValue *> & pending) {
+      if (v.type == O_STR && v.strval != NULL) {
+          free(v.strval);
+          v.strval = NULL;
+      }
+      else if (v.type == O_EMPTY)
+          free(v.strval);
+      else if (v.type == O_LIST) {
+          for (auto * value : *v.configs)
+              pending.push_back(value);
+          delete v.configs;
+      }
+      else if (v.type == O_SYM)
+          free(v.strval);
+      else if (v.type == O_ATTR)
+          free(v.strval);
+      v.type = O_NUM;
+  }
+  }  // namespace
+
+  ConfValue::ConfValue(const ASTNode& s_expr_n) {  /* zusmt: patch rule 22 */
+      ZusmtFromAst pending;
+      zusmtFromAst(*this, s_expr_n, pending);
+      while (not pending.empty()) {
+          auto [to, from] = pending.back();
+          pending.pop_back();
+          zusmtFromAst(*to, *from, pending);
+      }
+  }
+
+  ConfValue::ConfValue(const ConfValue& other) {  /* zusmt: patch rule 22 */
+      zusmtCopyAll(*this, other);
+  }
+
+  ConfValue& ConfValue::operator=(const ConfValue& other)
+  {  /* zusmt: patch rule 22 */
+      zusmtCopyAll(*this, other);
       return *this;
   }
 
   ConfValue::~ConfValue()
-  {
-      if (type == O_STR && strval != NULL) {
-          free(strval);
-          strval = NULL;
+  {  /* zusmt: patch rule 22 */
+      std::vector<ConfValue *> pending;
+      zusmtRelease(*this, pending);
+      while (not pending.empty()) {
+          ConfValue * value = pending.back();
+          pending.pop_back();
+          zusmtRelease(*value, pending);
+          delete value;  // it owns nothing now, so this does not recurse
       }
-      else if (type == O_EMPTY)
-          free(strval);
-      else if (type == O_LIST) {
-          for (auto * value : *configs)
-              delete value;
-          delete configs;
-      }
-      else if (type == O_SYM)
-          free(strval);
-      else if (type == O_ATTR)
-          free(strval);
   }
 
-  std::string ConfValue::toString() const {
+  std::string ConfValue::toString() const {  /* zusmt: patch rule 22 */
       if (type == O_BOOL)
           return numval == 1 ? "true" : "false";
       if (type == O_STR)
@@ -242,11 +273,29 @@ namespace opensmt {
       if (type == O_LIST) {
           assert(configs);
           std::stringstream ss;
+          // zusmt: patch rule 22 -- a work list of (list, next element) in
+          // place of the recursion; each element is followed by a space
+          using Element = std::list<ConfValue*>::const_iterator;
+          std::vector<std::pair<std::list<ConfValue*> const *, Element>> pending;
           ss << "( ";
-          for (ConfValue * val : *configs) {
-              ss << val->toString() << " ";
+          pending.push_back({configs, configs->cbegin()});
+          while (not pending.empty()) {
+              auto & [list, next] = pending.back();
+              if (next == list->cend()) {
+                  ss << ")";
+                  pending.pop_back();
+                  if (not pending.empty()) { ss << " "; }
+                  continue;
+              }
+              ConfValue const * val = *next++;
+              if (val->type == O_LIST) {
+                  assert(val->configs);
+                  ss << "( ";
+                  pending.push_back({val->configs, val->configs->cbegin()});
+              } else {
+                  ss << val->toString() << " ";
+              }
           }
-          ss << ")";
           return ss.str();
       }
       throw InternalException("Not implemented");

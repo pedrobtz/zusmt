@@ -1,6 +1,7 @@
 #include "zusat.h"
 #include "vendor/cadical/ccadical.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -47,6 +48,13 @@ typedef struct {
   int constraint_pending; /* 1: a constraint awaits the next solve */
   unsigned limits_set;    /* bit i: limit_names[i] awaits the next solve */
   int limit_value[6];     /* its value, as given to ccadical_limit */
+  int busy;          /* 1 while inside CaDiCaL; left set if it raised (#99) */
+  /* LRAT only (#97): CaDiCaL writes to `raw`, and closing the proof rewrites
+     it into `proof` numbered as the CNF, from the ids `ids` recorded. */
+  FILE *raw;
+  char *raw_path;    /* malloc'd; removed once rewritten */
+  void *ids;         /* zusat_proof.cpp's recorder, connected to the solver */
+  int raw_binary;    /* 1: CaDiCaL writes binary LRAT */
 } zusat_handle;
 
 /* The limits sat_limit() accepts, in the order of limits_set's bits. */
@@ -72,6 +80,45 @@ static void invalidate(zusat_handle *h) {
   h->concludable = 0;
 }
 
+/* Raises an R error of class c(cls, "zusmt_error"), through the R helper
+   the SMT half uses, so the condition's call is the function the user
+   called. Longjmps. */
+NORET static void sat_condition(const char *cls, const char *fmt, ...) {
+  char msg[1024];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(msg, sizeof msg, fmt, ap);
+  va_end(ap);
+  SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("zusmt")));
+  SEXP fun = PROTECT(Rf_findFun(Rf_install("raise_condition"), ns));
+  SEXP cls_s = PROTECT(Rf_mkString(cls));
+  SEXP msg_s = PROTECT(Rf_mkString(msg));
+  SEXP call = PROTECT(Rf_lang3(fun, cls_s, msg_s));
+  Rf_eval(call, ns);
+  UNPROTECT(5);
+  Rf_error("%s", msg); /* unreachable: raise_condition() always signals */
+}
+
+/* ------------------------------------------------------------------ */
+/* A call CaDiCaL refused                                              */
+/*                                                                     */
+/* CaDiCaL checks its contracts as it goes: ccadical_add checks each   */
+/* literal as it arrives, so when it refuses one, the literals before  */
+/* it are already in its open clause, and the next clause added would  */
+/* continue that one (#99). A refusal reaches R as an Rf_error raised  */
+/* from inside CaDiCaL (ZUSAT_FATAL), which longjmps out of the call   */
+/* and so out of anything that could undo it. So every call that       */
+/* changes CaDiCaL's state runs between enter() and leave(), and a     */
+/* handle left busy was abandoned part-way: every later use of it is   */
+/* refused with class zusmt_sat_unusable. Only the finalizer still     */
+/* touches it, to close the proof and release the solver.              */
+/*                                                                     */
+/* The package's own checks come first, so its own errors are raised   */
+/* before enter() or after leave(), never between them.                 */
+
+static void enter(zusat_handle *h) { h->busy = 1; }
+static void leave(zusat_handle *h) { h->busy = 0; }
+
 static zusat_handle *handle_from(SEXP xptr) {
   if (TYPEOF(xptr) != EXTPTRSXP)
     Rf_error("invalid solver handle");
@@ -80,7 +127,20 @@ static zusat_handle *handle_from(SEXP xptr) {
   zusat_handle *h = (zusat_handle *) R_ExternalPtrAddr(xptr);
   if (h == NULL)
     Rf_error("solver handle is no longer valid");
+  if (h->busy)
+    sat_condition("zusmt_sat_unusable",
+                  "this solver is unusable: CaDiCaL refused an earlier call "
+                  "part-way through, which can leave part of a clause inside "
+                  "it. Create a new solver");
   return h;
+}
+
+/* Whether handle_from() would accept the handle, for print(). */
+SEXP zusat_usable(SEXP xptr) {
+  if (TYPEOF(xptr) != EXTPTRSXP || R_ExternalPtrTag(xptr) != handle_tag())
+    Rf_error("not a zusmt SAT solver handle");
+  zusat_handle *h = (zusat_handle *) R_ExternalPtrAddr(xptr);
+  return Rf_ScalarLogical(h != NULL && !h->busy);
 }
 
 static CCaDiCaL *solver_from(SEXP xptr) {
@@ -130,38 +190,90 @@ static void check_proof_owner(const zusat_handle *h) {
    copied goes nowhere even if this process later flushes every stream
    (exit() does); then the FILE is closed. Without /dev/null it is left
    open, unflushed: a leak in a child, not a corrupt proof. */
-static void abandon_proof(zusat_handle *h) {
+static void abandon_stream(FILE *f) {
 #if !defined(_WIN32)
   int sink = open("/dev/null", O_WRONLY);
   if (sink >= 0) {
-    int redirected = dup2(sink, fileno(h->proof)) >= 0;
+    int redirected = dup2(sink, fileno(f)) >= 0;
     close(sink);
     if (redirected)
-      fclose(h->proof);
+      fclose(f);
   }
+#else
+  (void) f;
 #endif
-  h->proof = NULL;
+}
+
+/* Defined in zusat_proof.cpp. */
+void *zusat_ids_connect(CCaDiCaL *solver);
+void zusat_ids_disconnect(CCaDiCaL *solver, void *ids);
+int zusat_lrat_renumber(void *ids, FILE *raw, FILE *out, int binary);
+
+static void forget_raw(zusat_handle *h) {
+  if (h->ids != NULL)
+    zusat_ids_disconnect(h->solver, h->ids);
+  h->ids = NULL;
+  free(h->raw_path);
+  h->raw_path = NULL;
+  h->raw = NULL;
+}
+
+/* In a foreign process: CaDiCaL's side, then both streams, unwritten. The
+   scratch file is the parent's, so it stays.
+
+   CaDiCaL's side must be closed first. Its tracer writes to the FILE until
+   then, and releasing the solver does write: ~Internal traces the deletion
+   of garbage binary clauses it deferred, skipped only once CaDiCaL's own
+   File is closed. Closing that File writes nothing (CaDiCaL does not own
+   the FILE, so it only lets go of it). Closing the FILE first had the
+   release write to a stream already fclose()d, which glibc has freed
+   (#98). */
+static void abandon_proof(zusat_handle *h) {
+  if (h->proof_traced)
+    ccadical_close_proof(h->solver);
   h->proof_traced = 0;
+  if (h->raw != NULL)
+    abandon_stream(h->raw);
+  forget_raw(h);
+  abandon_stream(h->proof);
+  h->proof = NULL;
+}
+
+/* In the owning process: CaDiCaL's side first, so nothing it does later --
+   releasing the solver included -- writes to a stream; then the LRAT
+   rewrite, if there is one; then the files. Returns 0 if the rewrite or
+   closing the file failed. Calls nothing of R's, so the finalizer can use
+   it. */
+static int finish_proof(zusat_handle *h) {
+  if (h->proof_traced)
+    ccadical_close_proof(h->solver);
+  h->proof_traced = 0;
+  int ok = 1;
+  if (h->raw != NULL) {
+    /* No recorder only when tracing failed to start: nothing to rewrite. */
+    ok = h->ids != NULL &&
+         zusat_lrat_renumber(h->ids, h->raw, h->proof, h->raw_binary);
+    fclose(h->raw);
+    remove(h->raw_path);
+  }
+  forget_raw(h);
+  if (fclose(h->proof) != 0)
+    ok = 0;
+  h->proof = NULL;
+  return ok;
 }
 
 static void zusat_finalize(SEXP xptr) {
   zusat_handle *h = (zusat_handle *) R_ExternalPtrAddr(xptr);
   if (h != NULL) {
-    /* In a fork, neither CaDiCaL's side nor fclose: both would write the
-       parent's buffered steps to its file. Releasing the solver writes
-       nothing to the proof (its tracer does not own the FILE). */
+    /* In a fork, no fclose: it would write the parent's buffered steps to
+       the parent's file. Either way CaDiCaL's side is closed first, and
+       only if it actually started tracing: close_proof_trace requires a
+       live tracer and would raise from inside a finalizer otherwise. */
     if (proof_foreign(h))
       abandon_proof(h);
-    if (h->proof != NULL) {
-      /* Flush CaDiCaL's side first, or the tail of the proof is lost. Only
-         if it actually started tracing: close_proof_trace requires a live
-         tracer and would raise from inside a finalizer otherwise. */
-      if (h->proof_traced)
-        ccadical_close_proof(h->solver);
-      fclose(h->proof);
-      h->proof = NULL;
-      h->proof_traced = 0;
-    }
+    else if (h->proof != NULL)
+      finish_proof(h);
     ccadical_release(h->solver);
     free(h);
     R_ClearExternalPtr(xptr);
@@ -217,10 +329,12 @@ static void check_lits(const int *lits, R_xlen_t n) {
 /* ------------------------------------------------------------------ */
 /* Proof tracing                                                       */
 
-SEXP zusat_trace_proof(SEXP xptr, SEXP path) {
+SEXP zusat_trace_proof(SEXP xptr, SEXP path, SEXP raw_path) {
   zusat_handle *h = handle_from(xptr);
   if (TYPEOF(path) != STRSXP || XLENGTH(path) != 1)
     Rf_error("proof path must be a single string");
+  if (TYPEOF(raw_path) != STRSXP || XLENGTH(raw_path) != 1)
+    Rf_error("scratch path must be a single string");
   if (h->proof != NULL)
     Rf_error("this solver is already tracing a proof");
   /* CaDiCaL requires state CONFIGURING: a proof begun later records only
@@ -230,6 +344,19 @@ SEXP zusat_trace_proof(SEXP xptr, SEXP path) {
   if (!h->configuring)
     Rf_error("start tracing before adding clauses or solving: CaDiCaL can "
              "only trace a complete proof from a freshly created solver");
+
+  /* A VeriPB proof names the formula's constraints by position too, and
+     its header line is written only by CaDiCaL's DIMACS parser, so through
+     the API it comes out with neither (#97). */
+  if (ccadical_get_option(h->solver, "veripb"))
+    sat_condition("zusmt_sat_unsupported_proof",
+                  "a VeriPB proof cannot be traced through the API: CaDiCaL "
+                  "writes its header only when it reads the formula itself. "
+                  "Use \"drat\" or \"lrat\"");
+  /* CaDiCaL picks FRAT over LRAT, and FRAT names every original clause as
+     it is added, so only LRAT is renumbered. */
+  int renumber = ccadical_get_option(h->solver, "lrat") &&
+                 !ccadical_get_option(h->solver, "frat");
 
   const char *file = CHAR(STRING_ELT(path, 0));
   /* "wb", not "w". On Windows text mode rewrites every \n as \r\n, and the
@@ -241,19 +368,46 @@ SEXP zusat_trace_proof(SEXP xptr, SEXP path) {
   FILE *f = fopen(file, "wb");
   if (f == NULL)
     Rf_error("could not open '%s' for writing", file);
+  FILE *raw = NULL;
+  char *raw_copy = NULL;
+  if (renumber) {
+    const char *scratch = CHAR(STRING_ELT(raw_path, 0));
+    raw = fopen(scratch, "w+b");
+    raw_copy = (char *) malloc(strlen(scratch) + 1);
+    if (raw == NULL || raw_copy == NULL) {
+      if (raw != NULL) {
+        fclose(raw);
+        remove(scratch);
+      }
+      free(raw_copy);
+      fclose(f);
+      Rf_error("could not open a scratch file for the LRAT proof");
+    }
+    strcpy(raw_copy, scratch);
+  }
 
   /* Record the handle before handing it over, so ownership is unambiguous
      however this call exits: if ccadical_trace_proof raises, the finalizer
      still closes the file instead of leaking the descriptor. */
   h->proof = f;
+  h->raw = raw;
+  h->raw_path = raw_copy;
+  h->raw_binary = ccadical_get_option(h->solver, "binary") != 0;
   h->proof_traced = 0;
   h->proof_pid = current_pid();
-  if (!ccadical_trace_proof(h->solver, f, file)) {
-    h->proof = NULL;
-    fclose(f);
-    Rf_error("could not start proof tracing to '%s'", file);
+  enter(h);
+  int traced = ccadical_trace_proof(h->solver, renumber ? raw : f, file);
+  if (traced)
+    h->proof_traced = 1;
+  if (traced && renumber)
+    h->ids = zusat_ids_connect(h->solver);
+  leave(h);
+  if (!traced || (renumber && h->ids == NULL)) {
+    finish_proof(h);
+    if (!traced)
+      Rf_error("could not start proof tracing to '%s'", file);
+    Rf_error("could not allocate the LRAT renumbering for '%s'", file);
   }
-  h->proof_traced = 1;
   return R_NilValue;
 }
 
@@ -262,11 +416,11 @@ SEXP zusat_close_proof(SEXP xptr) {
   if (h->proof == NULL)
     Rf_error("this solver is not tracing a proof");
   check_proof_owner(h);
-  if (h->proof_traced)
-    ccadical_close_proof(h->solver);
-  fclose(h->proof);
-  h->proof = NULL;
-  h->proof_traced = 0;
+  enter(h);
+  int ok = finish_proof(h);
+  leave(h);
+  if (!ok)
+    Rf_error("could not finish writing the proof");
   return R_NilValue;
 }
 
@@ -282,7 +436,9 @@ SEXP zusat_conclude(SEXP xptr) {
     Rf_error("no solve to conclude: call sat_solve() first, and conclude "
              "before adding clauses or constraints");
   check_proof_owner(h);
+  enter(h);
   ccadical_conclude(h->solver);
+  leave(h);
   return R_NilValue;
 }
 
@@ -305,9 +461,63 @@ static void check_interrupt_body(void *ignored) {
   R_CheckUserInterrupt();
 }
 
+/* The interrupt sites, and a test hook over them (#80). An interrupt can
+   land at three kinds of place in the SAT half: between R evaluations, at
+   the entry of a batch add or a solve (interrupt_site(), before the call
+   changes anything), and at each poll of CaDiCaL's terminator. The last two
+   count down a countdown that tests arm with zusat_arm_test_interrupt(n):
+   the site where it reaches zero behaves as a user interrupt there would,
+   so a test can land an interrupt at every site in turn rather than sweep
+   a wall-clock limit and hope. Nothing arms it outside the tests. */
+static int test_interrupt_countdown = -1;
+static int test_interrupt_sites = 0;
+
+static int test_interrupt_fires(void) {
+  test_interrupt_sites++;
+  if (test_interrupt_countdown < 0)
+    return 0;
+  if (test_interrupt_countdown == 0) {
+    test_interrupt_countdown = -1;
+    return 1;
+  }
+  test_interrupt_countdown--;
+  return 0;
+}
+
+/* Arms the hook to fire at the n-th site from now, counted from 0, or
+   disarms it for n < 0. Returns the number of sites passed since the last
+   call, so a test can count the sites an operation has. */
+SEXP zusat_arm_test_interrupt(SEXP n) {
+  if (TYPEOF(n) != INTSXP || XLENGTH(n) != 1 || INTEGER(n)[0] == NA_INTEGER)
+    Rf_error("n must be a single integer");
+  int passed = test_interrupt_sites;
+  test_interrupt_sites = 0;
+  test_interrupt_countdown = INTEGER(n)[0] < 0 ? -1 : INTEGER(n)[0];
+  return Rf_ScalarInteger(passed);
+}
+
+/* At the entry of a call that changes the solver, after its checks and
+   before its first change: an interrupt already pending lands here, so it
+   stops the call before anything is added, rather than after it all is. No
+   resource is held, so R_CheckUserInterrupt() may longjmp. When the test
+   hook fires here it signals R's interrupt condition the same way, through
+   signal_test_interrupt() in R/sat-solver.R. */
+static void interrupt_site(void) {
+  if (test_interrupt_fires()) {
+    SEXP name = PROTECT(Rf_mkString("zusmt"));
+    SEXP ns = PROTECT(R_FindNamespace(name));
+    SEXP fun = PROTECT(Rf_findFun(Rf_install("signal_test_interrupt"), ns));
+    SEXP call = PROTECT(Rf_lang1(fun));
+    Rf_eval(call, ns);
+    UNPROTECT(4);
+  }
+  R_CheckUserInterrupt();
+}
+
 static int terminate_cb(void *state) {
   int *interrupted = (int *) state;
-  if (R_ToplevelExec(check_interrupt_body, NULL) == FALSE) {
+  if (test_interrupt_fires() ||
+      R_ToplevelExec(check_interrupt_body, NULL) == FALSE) {
     *interrupted = 1;
     return 1; /* ask CaDiCaL to stop at its next safe point */
   }
@@ -317,20 +527,45 @@ static int terminate_cb(void *state) {
 /* ------------------------------------------------------------------ */
 /* Clause input                                                        */
 
-SEXP zusat_add_clause(SEXP xptr, SEXP lits) {
+/* A whole batch in one call, so an interrupt or a setTimeLimit() error,
+   which R raises only between evaluations, lands before the first clause or
+   after the last (#103). Everything that can fail is checked first. `aux`,
+   if not NULL, is the solver's auxiliary ranges with the batch's own added,
+   bound once the clauses are in: sat_solver() creates the binding, so
+   rebinding it allocates nothing and cannot fail. */
+SEXP zusat_add_clauses(SEXP xptr, SEXP clauses, SEXP aux) {
   zusat_handle *h = handle_from(xptr);
-  if (TYPEOF(lits) != INTSXP)
-    Rf_error("clause must be an integer vector");
-
-  R_xlen_t n = XLENGTH(lits);
-  const int *p = INTEGER(lits);
-  check_lits(p, n);
+  if (TYPEOF(clauses) != VECSXP)
+    Rf_error("clauses must be a list");
+  R_xlen_t m = XLENGTH(clauses);
+  for (R_xlen_t j = 0; j < m; j++) {
+    SEXP lits = VECTOR_ELT(clauses, j);
+    if (TYPEOF(lits) != INTSXP)
+      Rf_error("clause must be an integer vector");
+    check_lits(INTEGER(lits), XLENGTH(lits));
+  }
+  SEXP state = R_ExternalPtrProtected(xptr);
+  SEXP sym = Rf_install("aux");
+  if (aux != R_NilValue &&
+      (TYPEOF(aux) != INTSXP || TYPEOF(state) != ENVSXP ||
+       R_existsVarInFrame(state, sym) == FALSE))
+    Rf_error("auxiliary ranges must be an integer matrix for a solver's state");
   check_proof_owner(h);
+  interrupt_site();
 
   invalidate(h);
-  for (R_xlen_t i = 0; i < n; i++)
-    ccadical_add(h->solver, p[i]);
-  ccadical_add(h->solver, 0); /* terminate clause */
+  enter(h);
+  for (R_xlen_t j = 0; j < m; j++) {
+    SEXP lits = VECTOR_ELT(clauses, j);
+    R_xlen_t n = XLENGTH(lits);
+    const int *p = INTEGER(lits);
+    for (R_xlen_t i = 0; i < n; i++)
+      ccadical_add(h->solver, p[i]);
+    ccadical_add(h->solver, 0); /* terminate clause */
+  }
+  leave(h);
+  if (aux != R_NilValue)
+    Rf_defineVar(sym, aux, state);
 
   return R_NilValue;
 }
@@ -338,7 +573,12 @@ SEXP zusat_add_clause(SEXP xptr, SEXP lits) {
 /* ------------------------------------------------------------------ */
 /* Solving                                                             */
 
-SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
+/* `constraint` (NULL or a clause) and `limits` (NULL or a named integer
+   vector of sat_limit() values) are applied to this solve only, in the same
+   call, so an interrupt cannot land between setting them and the solve that
+   consumes them and leave them pending for the caller's next solve (#104).
+   sat_solutions() passes them; sat_solve() passes NULL. */
+SEXP zusat_solve(SEXP xptr, SEXP assumptions, SEXP constraint, SEXP limits) {
   zusat_handle *h = handle_from(xptr);
 
   if (TYPEOF(assumptions) != INTSXP)
@@ -346,9 +586,45 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
   R_xlen_t na = XLENGTH(assumptions);
   const int *ap = INTEGER(assumptions);
   check_lits(ap, na);
+  if (constraint != R_NilValue) {
+    if (TYPEOF(constraint) != INTSXP)
+      Rf_error("constraint must be an integer vector");
+    check_lits(INTEGER(constraint), XLENGTH(constraint));
+  }
+  R_xlen_t nl = 0;
+  if (limits != R_NilValue) {
+    if (TYPEOF(limits) != INTSXP)
+      Rf_error("limits must be a named integer vector");
+    nl = XLENGTH(limits);
+    SEXP names = Rf_getAttrib(limits, R_NamesSymbol);
+    if (nl > 0 && TYPEOF(names) != STRSXP)
+      Rf_error("limits must be a named integer vector");
+    for (R_xlen_t i = 0; i < nl; i++) {
+      int known = 0;
+      for (int j = 0; j < 6; j++)
+        known |= strcmp(CHAR(STRING_ELT(names, i)), limit_names[j]) == 0;
+      if (!known || INTEGER(limits)[i] == NA_INTEGER)
+        Rf_error("limits must be a named integer vector");
+    }
+  }
   check_proof_owner(h);
+  interrupt_site();
 
   invalidate(h);
+  enter(h);
+  if (nl > 0) {
+    SEXP names = Rf_getAttrib(limits, R_NamesSymbol);
+    for (R_xlen_t i = 0; i < nl; i++)
+      ccadical_limit(h->solver, CHAR(STRING_ELT(names, i)),
+                     INTEGER(limits)[i]);
+  }
+  if (constraint != R_NilValue) {
+    R_xlen_t nc = XLENGTH(constraint);
+    const int *cp = INTEGER(constraint);
+    for (R_xlen_t i = 0; i < nc; i++)
+      ccadical_constrain(h->solver, cp[i]);
+    ccadical_constrain(h->solver, 0);
+  }
   for (R_xlen_t i = 0; i < na; i++)
     ccadical_assume(h->solver, ap[i]);
 
@@ -356,6 +632,7 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
   ccadical_set_terminate(h->solver, &h->interrupted, terminate_cb);
   int res = ccadical_solve(h->solver);
   ccadical_set_terminate(h->solver, NULL, NULL);
+  leave(h);
   /* The solve consumed the constraint and the limits, whatever it returned
      (CaDiCaL's External::reset_limits). */
   h->constraint_pending = 0;
@@ -363,7 +640,7 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
 
   if (h->interrupted) {
     /* CaDiCaL has unwound cleanly; now it is safe to longjmp. */
-    Rf_error("solve interrupted");
+    sat_condition("zusmt_sat_interrupted", "solve interrupted");
   }
 
   h->last_status = res;
@@ -488,7 +765,9 @@ SEXP zusat_set_option(SEXP xptr, SEXP name, SEXP value) {
   /* Solver::set requires state CONFIGURING for everything except the four
      reporting options. The R layer checks first so the message names the
      option; this is the last line of defence. */
+  enter(h);
   ccadical_set_option(h->solver, nm, v);
+  leave(h);
   return Rf_ScalarInteger(ccadical_get_option(h->solver, nm));
 }
 
@@ -501,7 +780,7 @@ SEXP zusat_get_option(SEXP xptr, SEXP name) {
 /* Resource limits, constraints and root-level facts                   */
 
 SEXP zusat_limit(SEXP xptr, SEXP name, SEXP value) {
-  CCaDiCaL *s = solver_from(xptr);
+  zusat_handle *h = handle_from(xptr);
   if (TYPEOF(name) != STRSXP || XLENGTH(name) != 1)
     Rf_error("limit name must be a single string");
   if (TYPEOF(value) != INTSXP || XLENGTH(value) != 1 ||
@@ -511,10 +790,11 @@ SEXP zusat_limit(SEXP xptr, SEXP name, SEXP value) {
      an unrecognised name is silently ignored and the solve runs unbounded.
      The R layer checks the name before we get here. */
   const char *nm = CHAR(STRING_ELT(name, 0));
-  ccadical_limit(s, nm, INTEGER(value)[0]);
+  enter(h);
+  ccadical_limit(h->solver, nm, INTEGER(value)[0]);
+  leave(h);
   /* Recorded, because CaDiCaL forgets limits after every solve and code that
      solves repeatedly -- sat_solutions() -- has to apply them again (#63). */
-  zusat_handle *h = handle_from(xptr);
   for (int i = 0; i < 6; i++) {
     if (strcmp(nm, limit_names[i]) == 0) {
       h->limits_set |= 1u << i;
@@ -544,6 +824,27 @@ SEXP zusat_limits_pending(SEXP xptr) {
   return out;
 }
 
+/* The pending limits, as zusat_limits_pending() gives them, taken off the
+   solver: the handle forgets them and CaDiCaL's are reset to the values
+   its own reset_limits() uses after a solve. sat_solutions() takes them
+   before its first solve and passes them to each, so they are consumed
+   even when no solve runs, with `limit = 0` or an interrupt before the
+   first (#105). */
+SEXP zusat_limits_take(SEXP xptr) {
+  zusat_handle *h = handle_from(xptr);
+  SEXP out = PROTECT(zusat_limits_pending(xptr));
+  if (h->limits_set) {
+    static const int unlimited[6] = {-1, -1, 0, 0, -1, 0};
+    enter(h);
+    for (int i = 0; i < 6; i++)
+      ccadical_limit(h->solver, limit_names[i], unlimited[i]);
+    leave(h);
+    h->limits_set = 0;
+  }
+  UNPROTECT(1);
+  return out;
+}
+
 SEXP zusat_constrain(SEXP xptr, SEXP lits) {
   zusat_handle *h = handle_from(xptr);
   if (TYPEOF(lits) != INTSXP)
@@ -555,9 +856,11 @@ SEXP zusat_constrain(SEXP xptr, SEXP lits) {
   check_proof_owner(h);
 
   invalidate(h);
+  enter(h);
   for (R_xlen_t i = 0; i < n; i++)
     ccadical_constrain(h->solver, p[i]);
   ccadical_constrain(h->solver, 0); /* terminate the constraint clause */
+  leave(h);
   h->constraint_pending = 1;
 
   return R_NilValue;
@@ -605,15 +908,17 @@ SEXP zusat_simplify(SEXP xptr) {
      simplify is interruptible on the same terms as a solve. */
   check_proof_owner(h);
   invalidate(h);
+  enter(h);
   h->interrupted = 0;
   ccadical_set_terminate(h->solver, &h->interrupted, terminate_cb);
   int res = ccadical_simplify(h->solver);
   ccadical_set_terminate(h->solver, NULL, NULL);
+  leave(h);
   h->constraint_pending = 0;
   h->limits_set = 0;
 
   if (h->interrupted)
-    Rf_error("simplify interrupted");
+    sat_condition("zusmt_sat_interrupted", "simplify interrupted");
 
   h->last_status = res;
   h->concludable = 1;
@@ -648,7 +953,9 @@ SEXP zusat_reserve(SEXP xptr, SEXP n) {
   if (want > have) {
     check_proof_owner(h);
     invalidate(h);
+    enter(h);
     ccadical_declare_more_variables(h->solver, want - have);
+    leave(h);
   }
   return Rf_ScalarInteger(ccadical_vars(h->solver));
 }

@@ -78,6 +78,14 @@ and DRAT records none of them. The checker needs all of them.
 
 A constraint from \code{\link[=sat_constrain]{sat_constrain()}} behaves like an assumption: a
 refutation that relies on it refutes the formula plus that clause.
+
+An LRAT proof names clauses by number, and it numbers them as a checker
+numbers a CNF file: the clauses added while tracing, 1 to m, in the order
+they were added, so \code{\link[=write_dimacs]{write_dimacs()}} of the same clauses in the same order
+is what to give the checker. Derived clauses come after m. CaDiCaL itself
+numbers original and derived clauses from one counter, so its own LRAT
+for a formula built through the API refers to the wrong clauses; zusmt
+writes it to a scratch file and renumbers it when the proof is closed.
 }
 
 \section{Formats}{
@@ -96,10 +104,13 @@ where the check itself has to be trusted.}
 
 \code{format} sets CaDiCaL's \code{lrat} option on every call, so a retry with a
 different format gets the format asked for. Other formats CaDiCaL
-supports -- FRAT, VeriPB, IDRUP, LIDRUP -- are reachable by setting the
+supports -- FRAT, IDRUP, LIDRUP -- are reachable by setting the
 corresponding option with \code{\link[=sat_option]{sat_option()}} before calling this. CaDiCaL
-picks the first one enabled in the order VeriPB, FRAT, LRAT, IDRUP,
-LIDRUP, DRAT, so \code{"veripb"} and \code{"frat"} take precedence over \code{format}.
+picks the first one enabled in the order FRAT, LRAT, IDRUP, LIDRUP, DRAT,
+so \code{"frat"} takes precedence over \code{format}. VeriPB is refused, with an
+error of class \code{zusmt_sat_unsupported_proof}: CaDiCaL writes its header
+only when it reads the formula itself, so through the API no VeriPB
+checker would load the proof.
 
 If tracing cannot start, for instance because \code{path} cannot be opened,
 the \code{binary} and \code{lrat} options are restored to their previous values.

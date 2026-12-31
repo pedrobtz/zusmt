@@ -640,6 +640,7 @@ bool Interpret::getAssignment() const {
 
 namespace { // Helper for get-value command
 void printAstTermNode(ASTNode const & astNode) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     ASTType t = astNode.getType();
     if (t == TERM_T) {
         const char* name = (**(astNode.children->begin())).getValue();

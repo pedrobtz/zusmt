@@ -3,8 +3,8 @@ version	v2.9.2
 commit	34bc1b8870784a12d8e5812e1c99aacad96211c4
 committed	2025-06-16T15:55:02+02:00
 pruned	parallel bin
-patched	R hosting (console output, RNG, process exit), portability (GCC -Wpedantic zero-size arrays, Windows headers, LLP64, POSIX/GNU functions, libgmpxx ABI), interruptibility (the search loop stops on a pending R interrupt), soundness (the difference-logic solver refuses atoms it cannot read), and depth (the recursive term builders and printers stop before the C stack runs out, and the syntax-tree destructor no longer recurses)
-patch_rules	tools/patches/opensmt.sh sha256=1bfddd86000ee6522b0e82b6acb74140f70f656716d804ba5263bf025099e508
+patched	R hosting (console output, RNG, process exit), portability (GCC -Wpedantic zero-size arrays, Windows headers, LLP64, POSIX/GNU functions, libgmpxx ABI), interruptibility (the search loop stops on a pending R interrupt), soundness (the difference-logic solver refuses atoms it cannot read), and depth (the recursive term builders and printers stop before the C stack runs out, and the syntax-tree destructor and the walks a check or an option value reaches no longer recurse)
+patch_rules	tools/patches/opensmt.sh sha256=d801f01a2c30c482590bb3406997a2a0bf03c971dacf73db14cfdb5aed061e48
 generated	parsers/smt2new/smt2newparser.cc, smt2newparser.hh, smt2newlexer.cc
 bison	bison (GNU Bison) 3.8.2
 flex	flex 2.6.4 Apple(flex-35)

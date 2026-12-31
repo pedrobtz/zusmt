@@ -40,10 +40,9 @@ Vendored from https://github.com/arminbiere/cadical.git at tag rel-3.1.1,
 commit 601d873c26b9061c6f35a5a39d59a18ed175010e.
 
 The sources are modified during vendoring to suit R: output and fatal paths
-are rerouted to R's C API, the fork/exec compressed-file code is compiled
-out, resources.cpp gains the #include <time.h> it relies on, walk.hpp's
-packed ClauseOrBinary is made to fit on 64-bit Windows, and citten.c
-gains the final newline it lacks.
+are rerouted to R's C API, the popen call that reads compressed files is
+removed, resources.cpp gains the #include <time.h> it relies on, and
+walk.hpp's packed ClauseOrBinary is made to fit on 64-bit Windows.
 tools/patches/cadical.sh in the package's source repository
 performs those rewrites and records what each one does;
 tools/vendor/cadical/VENDORED, manifest.tsv and checksums.sha256 there

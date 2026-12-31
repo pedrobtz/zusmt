@@ -237,15 +237,25 @@ void Explainer::makeUnion(ERef x, ERef y) {
 // Find the representant of x's equivalence class
 // and meanwhile do path compression
 //
-ERef Explainer::findAndCompress(ERef x) {
+ERef Explainer::findAndCompress(ERef x) {  /* zusmt: patch rule 24 -- iterative */
     // If x is the root, return x
     if (getEnode(x).getExpRoot() == x) return x;
-    // Recurse
-    ERef exp_root = findAndCompress(getEnode(x).getExpRoot());
+    // If its parent is, there is nothing to compress
+    if (getEnode(getEnode(x).getExpRoot()).getExpRoot() == getEnode(x).getExpRoot()) return getEnode(x).getExpRoot();
+    // Find the root, then compress the path from the root's end, as the
+    // recursion did on its way back
+    std::vector<ERef> path;
+    ERef exp_root = x;
+    while (getEnode(exp_root).getExpRoot() != exp_root) {
+        path.push_back(exp_root);
+        exp_root = getEnode(exp_root).getExpRoot();
+    }
     // Path compression
-    if (exp_root != getEnode(x).getExpRoot()) {
-        getEnode(x).setExpRoot(exp_root);
-        exp_cleanup.push(x);
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        if (exp_root != getEnode(*it).getExpRoot()) {
+            getEnode(*it).setExpRoot(exp_root);
+            exp_cleanup.push(*it);
+        }
     }
     return exp_root;
 }

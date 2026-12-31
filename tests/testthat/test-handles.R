@@ -41,3 +41,37 @@ test_that("a SAT solver is not a zusmt_solver, and smt_* refuses it", {
                "must come from smt_solver")
   expect_identical(sat_status(sat_solve(sat)), "sat")
 })
+
+test_that("a SAT solver restored by unserialize() or readRDS() is refused (#114)", {
+  # Serialization keeps the class and drops the address, so a saved solver
+  # comes back as a pointer to nothing: saveRDS(), save() and a restored
+  # session all give one. Every call must refuse it, and print() must say so
+  # in one piece rather than printing its header and then failing.
+  live <- sat_solver(list(c(1, 2)))
+  restored <- unserialize(serialize(live, NULL))
+  path <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(live, path)
+  reread <- readRDS(path)
+
+  for (s in list(restored, reread)) {
+    expect_s3_class(s, "zusmt_sat_solver")
+    expect_error(sat_n_vars(s), "no longer valid")
+    expect_error(sat_n_clauses(s), "no longer valid")
+    expect_error(sat_add(s, c(1, 2)), "no longer valid")
+    expect_error(sat_solve(s), "no longer valid")
+    expect_error(sat_solutions(s), "no longer valid")
+    expect_error(sat_limit(s, "conflicts", 1), "no longer valid")
+    expect_error(sat_trace_proof(s, tempfile()), "no longer valid")
+    expect_error(sat_reserve(s, 5), "no longer valid")
+
+    shown <- capture.output(print(s))
+    expect_length(shown, 1L)
+    expect_match(shown, "^<zusmt_sat_solver>.*no longer valid")
+  }
+
+  # The original is untouched, and still prints its counts.
+  expect_identical(sat_status(sat_solve(live)), "sat")
+  shown <- capture.output(print(live))
+  expect_match(shown[[2]], "variables: +2$")
+  gc()
+})

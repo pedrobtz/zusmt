@@ -28,6 +28,16 @@ jobs:
       # nold: R built --disable-long-double, which matters for a package whose
       # model values are rationals converted to doubles.
       nold: true
+      # The shared default plus Windows with R-devel, which nothing else
+      # checks: the containers cover CRAN's Linux r-devel flavours only. The
+      # runner legs run in the full profile; a pull request's quick profile
+      # has its own one-leg list.
+      runners: >-
+        [{"os": "macos-latest", "r": "release"},
+         {"os": "windows-latest", "r": "release"},
+         {"os": "windows-latest", "r": "devel"},
+         {"os": "ubuntu-latest", "r": "release"},
+         {"os": "ubuntu-latest", "r": "oldrel-1"}]
 
       # TRIAL: re-enabled against r-actions@main, whose nosuggests job now
       # builds with --no-build-vignettes. Previously R CMD build called
@@ -100,3 +110,12 @@ jobs:
 
       - name: shellcheck
         run: shellcheck -s sh configure configure.win cleanup tools/gmp.sh tools/vendor.sh tools/vendor/verify tools/provenance.sh
+
+      # shellcheck of every `run:` block in .github/workflows/. The
+      # gctorture-report step shipped without its outer `fi` and nothing
+      # parsed it until the first scheduled run (#117). actionlint passes each
+      # block to the shellcheck installed above.
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color

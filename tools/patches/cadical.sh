@@ -10,16 +10,36 @@
 #
 #   printf/fprintf/fputs/fputc/vfprintf -> Rprintf / REprintf / REvprintf
 #   abort(), exit()                     -> Rf_error, via ZUSAT_FATAL
-#   the fork/exec pipe paths in file.cpp -> compiled out (ZUSAT_NO_PIPES)
+#   popen/pclose in file.cpp            -> read_pipe fails, so no process is spawned
 #
 # These are expressed as substitutions rather than as context diffs on
 # purpose: a .patch breaks on any upstream edit near a hunk, while a
-# substitution either still matches or visibly stops matching. The final
-# guard below fails the build if a pattern stops matching anything.
+# substitution either still matches or visibly stops matching. Every rule
+# below goes through rule (), which counts what it changed and fails the
+# re-vendor unless that is exactly the number expected; the final guard then
+# asserts the end state, so a rule that matches nothing cannot pass quietly.
+# The perl expressions below are in single quotes on purpose.
+# shellcheck disable=SC2016
 set -eu
 
 DEST="src/vendor/cadical"
 [ -d "$DEST" ] || { echo "patch-for-r: no $DEST" >&2; exit 1; }
+
+# rule <file> <expected> <perl s/// expression> <description>
+#
+# Applies one substitution to $DEST/<file> in slurp mode and counts how many
+# times it matched. A rule that matches nothing, or more than <expected>
+# times, stops the script: upstream moved and the rule must be re-derived,
+# not left behind as a no-op. The expression must not contain a single quote.
+rule () {
+  _f="$DEST/$1"
+  [ -f "$_f" ] || { echo "patch-for-r: $1 not found" >&2; exit 1; }
+  _n=$(perl -0777 -pi -e "\$c += $3; END { print \$c + 0 }" "$_f")
+  [ "$_n" -eq "$2" ] || {
+    echo "patch-for-r: $1: '$4' matched $_n times, expected $2" >&2
+    exit 1
+  }
+}
 
 # ---------------------------------------------------------------- header
 # Declared by hand rather than by including <R.h>: R's headers define
@@ -95,8 +115,15 @@ for f in "$DEST"/*.cpp "$DEST"/*.c "$DEST"/*.hpp "$DEST"/*.h; do
   # Only files that ended up calling into R need the declarations.
   if grep -qE '(Rprintf|REprintf|Rvprintf|REvprintf|ZUSAT_FATAL)' "$f" \
      && ! grep -q 'zusat_r_compat.h' "$f"; then
-    printf '#include "zusat_r_compat.h"\n%s' "$(cat "$f")" > "$f.tmp"
+    # Not printf '...%s' "$(cat "$f")": command substitution strips every
+    # trailing newline, so each file that got the include lost its final one.
+    last=$(tail -c 1 "$f" | od -An -c | tr -d ' ')
+    { printf '#include "zusat_r_compat.h"\n'; cat "$f"; } > "$f.tmp"
     mv "$f.tmp" "$f"
+    [ "$(tail -c 1 "$f" | od -An -c | tr -d ' ')" = "$last" ] || {
+      echo "patch-for-r: $f: the include changed the file's last byte" >&2
+      exit 1
+    }
   fi
 done
 
@@ -104,43 +131,33 @@ done
 # Solver::build picks a Terminal by comparing its FILE* against stdout and
 # stderr, which references both globals. Both Terminals are now NULL-backed
 # and permanently disconnected, so the choice has no effect: drop it.
-perl -0777 -pi -e '
-  s/  assert \(file == stdout \|\| file == stderr\);\n\n  Terminal \*terminal;\n\n  if \(file == stdout\)\n    terminal = &tout;\n  else if \(file == stderr\)\n    terminal = &terr;\n  else\n    terminal = 0;\n/  (void) file;\n\n  Terminal *terminal = 0;\n/s;
-' "$DEST/solver.cpp"
+rule solver.cpp 1 's/  assert \(file == stdout \|\| file == stderr\);\n\n  Terminal \*terminal;\n\n  if \(file == stdout\)\n    terminal = &tout;\n  else if \(file == stderr\)\n    terminal = &terr;\n  else\n    terminal = 0;\n/  (void) file;\n\n  Terminal *terminal = 0;\n/s' \
+  'Solver::build picks a Terminal by comparing against stdout and stderr'
 
-# --------------------------------------------------- file.cpp: no fork/exec
-# The compressed-file paths fork and exec gzip/xz, then _exit() in the child.
-# zusat never opens a file through CaDiCaL -- clauses arrive through the API
-# -- so this compiles the whole path out. Upstream already builds this way on
-# Windows, which is what makes it a tested configuration rather than a new one.
-perl -pi -e 's/^#ifndef _WIN32$/#if !defined(_WIN32) \&\& !defined(ZUSAT_NO_PIPES)/' \
-  "$DEST/file.cpp"
+# --------------------------------------------- file.cpp: no subprocesses
+# File::read opens a compressed file (.xz, .gz, ...) by popen()ing the
+# decompressor, and File::close pclose()s it. zusat never opens a file through
+# CaDiCaL -- clauses arrive through the API -- but the code was compiled in,
+# and popen/pclose reached the shared object's undefined symbols. read_pipe
+# now reports failure, which makes File::read fall back to opening the file
+# itself (its READ_FILE label), so close_input is never 2 and the pclose in
+# File::close cannot run; it becomes fclose so that no subprocess call is
+# left. tests/testthat/test-abi.R checks the built object for these symbols.
+rule file.cpp 1 's/(?<![_[:alnum:]])popen \(cmd, "r"\)/(FILE *) 0/' \
+  'popen in File::read_pipe'
+rule file.cpp 1 's/(?<![_[:alnum:]])pclose \(file\);/fclose (file);/' \
+  'pclose in File::close'
 
 # ------------------------------------------ terminal.cpp: no stdout/stderr
 # Terminal only ever writes when 'connected', which is isatty() on the stream
 # it was handed. Passing NULL keeps the globals out of the object file; every
 # writer already early-returns, so the pointer is never dereferenced.
-perl -pi -e '
-  s/^Terminal tout \(stdout\);$/Terminal tout (NULL);/;
-  s/^Terminal terr \(stderr\);$/Terminal terr (NULL);/;
-  s/^  assert \(file\);$/  if (!file) { use_colors = connected = false; return; }/;
-  s/^  int fd = fileno \(f\);$/  int fd = fileno (f);/;
-' "$DEST/terminal.cpp"
-
-# ------------------------------------------- citten.c: final newline
-# rel-3.1.1's citten.c ends without a newline, which clang's -pedantic
-# reports as -Wnewline-eof in the install log of every leg that adds
-# -pedantic (clang23, and CRAN's clang flavours). This rule refuses to run
-# once upstream ends the file with one, so a later bump drops it.
-if [ "$(tail -c 1 "$DEST/citten.c" | od -An -c | tr -d ' ')" = '\n' ]; then
-  echo "patch-for-r: citten.c already ends with a newline; drop this rule" >&2
-  exit 1
-fi
-printf '\n' >> "$DEST/citten.c"
-[ "$(tail -c 1 "$DEST/citten.c" | od -An -c | tr -d ' ')" = '\n' ] || {
-  echo "patch-for-r: could not end citten.c with a newline" >&2
-  exit 1
-}
+rule terminal.cpp 1 's/^Terminal tout \(stdout\);$/Terminal tout (NULL);/m' \
+  'Terminal tout on stdout'
+rule terminal.cpp 1 's/^Terminal terr \(stderr\);$/Terminal terr (NULL);/m' \
+  'Terminal terr on stderr'
+rule terminal.cpp 1 's/^  assert \(file\);$/  if (!file) { use_colors = connected = false; return; }/m' \
+  'the assert (file) in the Terminal constructor'
 
 # ------------------------------------------- resources.cpp: <time.h>
 # rel-3.1.1's resources.cpp calls clock_gettime with CLOCK_MONOTONIC and
@@ -154,12 +171,8 @@ if grep -q '^#include <time.h>$' "$DEST/resources.cpp"; then
   echo "patch-for-r: resources.cpp already includes <time.h>; drop this rule" >&2
   exit 1
 fi
-perl -pi -e 's/^#include <sys\/time\.h>$/#include <sys\/time.h>\n#include <time.h>/' \
-  "$DEST/resources.cpp"
-grep -q '^#include <time.h>$' "$DEST/resources.cpp" || {
-  echo "patch-for-r: could not add #include <time.h> to resources.cpp" >&2
-  exit 1
-}
+rule resources.cpp 1 's/^#include <sys\/time\.h>$/#include <sys\/time.h>\n#include <time.h>/m' \
+  '#include <time.h> after <sys/time.h>'
 
 # ------------------------------- walk.hpp: ClauseOrBinary on 64-bit Windows
 # rel-3.1.1 packs ClauseOrBinary into 8 bytes with bit-fields and checks it
@@ -178,15 +191,30 @@ if grep -q 'UINTPTR_MAX' "$DEST/walk.hpp"; then
   echo "patch-for-r: walk.hpp already tests UINTPTR_MAX; drop this rule" >&2
   exit 1
 fi
-perl -0777 -pi -e '
-  s/#if \(\(ULONG_MAX\) == \(UINT_MAX\)\)/#if ((UINTPTR_MAX) == (UINT_MAX))/;
-  s/(struct ClausePtr \{\n      )bool binary : 1;/${1}uintptr_t binary : 1;/;
-  s/(struct TaggedBinary \{\n      )bool binary : 1;/${1}unsigned binary : 1;/;
-' "$DEST/walk.hpp"
-[ "$(grep -c 'UINTPTR_MAX\|uintptr_t binary : 1;\|unsigned binary : 1;' "$DEST/walk.hpp")" -eq 3 ] || {
-  echo "patch-for-r: could not fix ClauseOrBinary's layout in walk.hpp" >&2
+rule walk.hpp 1 's/#if \(\(ULONG_MAX\) == \(UINT_MAX\)\)/#if ((UINTPTR_MAX) == (UINT_MAX))/' \
+  'the pointer-width test'
+rule walk.hpp 1 's/(struct ClausePtr \{\n      )bool binary : 1;/${1}uintptr_t binary : 1;/' \
+  'ClausePtr::binary'
+rule walk.hpp 1 's/(struct TaggedBinary \{\n      )bool binary : 1;/${1}unsigned binary : 1;/' \
+  'TaggedBinary::binary'
+
+# ------------------------------------- ccadical.cpp: the Solver behind it
+# The C API hides the C++ Solver inside a Wrapper defined only in this file,
+# and it has no way to connect a proof tracer of one's own. LRAT proofs need
+# one (src/zusat_proof.cpp, #97): CaDiCaL numbers clauses from a running
+# counter, so an original clause added after a derived one gets an id that
+# is not its position in the CNF, and only a tracer sees which id each
+# original clause got. This appends one accessor and changes nothing else.
+# It refuses to run once upstream defines a function of that name.
+if grep -q 'zusat_ccadical_solver' "$DEST/ccadical.cpp"; then
+  echo "patch-for-r: ccadical.cpp already defines zusat_ccadical_solver" >&2
   exit 1
-}
+fi
+# The accessor goes after the file's last line, the brace that closes its
+# extern "C" block; anchoring on that brace at the end of the file makes the
+# rule match exactly once, so rule () asserts it as it does the others.
+rule ccadical.cpp 1 's|\n\}\n\z|\n}\n\n// Added by tools/patches/cadical.sh: the C++ Solver behind a CCaDiCaL handle,\n// for src/zusat_proof.cpp, which connects a proof tracer of its own.\nextern "C" void *zusat_ccadical_solver (CCaDiCaL *ptr) {\n  return ((CaDiCaL::Wrapper *) ptr)->solver;\n}\n|' \
+  'zusat_ccadical_solver() appended to ccadical.cpp'
 
 # ------------------------------------------------------------------ guard
 # A substitution that stops matching is how this script fails quietly, so
@@ -208,6 +236,10 @@ check_absent '(fputs|fputc|fprintf)[[:space:]]*\([^;]*(stdout|stderr)' 'stdio wr
 check_absent 'Terminal (tout|terr) \((stdout|stderr)\)' 'Terminal on a std stream'
 check_absent '(fflush|vfprintf)[[:space:]]*\((stdout|stderr)' 'fflush/vfprintf on a std stream'
 check_absent '[=!]= *(stdout|stderr)' 'comparison against a std stream'
+# Code, not the comments that name these calls: a call is the word, optional
+# blanks and a parenthesis, with no quote or word character before it.
+check_absent "(^|[^_[:alnum:]'])(popen|pclose|fork|vfork|execv|execvp|execve|execl|execlp|system)[[:space:]]*\\(" \
+  'subprocess call (popen, pclose, fork, exec*, system)'
 [ "$fail" -eq 0 ] || { echo "patch-for-r: rewrite incomplete" >&2; exit 1; }
 
 echo "patch-for-r: rerouted CaDiCaL output and fatal paths to R"

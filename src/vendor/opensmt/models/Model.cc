@@ -34,26 +34,44 @@ Model::Model(Logic & logic, Evaluation basicEval, SymbolDefinition symbolDef)
     assert(isCorrect(symbolDef));
 }
 
-PTRef Model::evaluate(PTRef term) {
-    if (logic.isConstant(term)) { return term; }
-    if (hasDerivedVal(term)) { return getDerivedVal(term); }
-    if (logic.isVar(term)) {
-        if (hasVarVal(term)) { return getVarVal(term); }
-        // else - new variable use and remember default value
-        PTRef defaultVal = logic.getDefaultValuePTRef(term);
-        // cache value and return
-        addDerivedVal(term, defaultVal);
-        return defaultVal;
-    } else {
-        // complex term not seen before, compute and store the value
-        int size = logic.getPterm(term).size();
-        vec<PTRef> nargs;
-        for (int i = 0; i < size; ++i) {
-            PTRef narg = evaluate(logic.getPterm(term)[i]);
-            nargs.push(narg);
+PTRef Model::evaluate(PTRef term) {  /* zusmt: patch rule 21 -- iterative */
+    // The cases that need no arguments: a constant, a cached value, a variable.
+    auto known = [this](PTRef t, PTRef & out) {
+        if (logic.isConstant(t)) { out = t; return true; }
+        if (hasDerivedVal(t)) { out = getDerivedVal(t); return true; }
+        if (logic.isVar(t)) {
+            if (hasVarVal(t)) { out = getVarVal(t); return true; }
+            // else - new variable use and remember default value
+            PTRef defaultVal = logic.getDefaultValuePTRef(t);
+            // cache value and return
+            addDerivedVal(t, defaultVal);
+            out = defaultVal;
+            return true;
         }
-        SymRef symbol = logic.getPterm(term).symb();
-        PTRef val;
+        return false;
+    };
+    PTRef val = PTRef_Undef;
+    if (known(term, val)) { return val; }
+    // complex term not seen before: a work list of (term, next argument) in
+    // place of the recursion, the arguments' values on a stack of their own
+    std::vector<std::pair<PTRef, int>> pending{{term, 0}};
+    std::vector<PTRef> values;
+    while (true) {
+        auto & [current, next] = pending.back();
+        int size = logic.getPterm(current).size();
+        if (next < size) {
+            PTRef const arg = logic.getPterm(current)[next++];
+            PTRef narg = PTRef_Undef;
+            if (known(arg, narg)) { values.push_back(narg); }
+            else { pending.push_back({arg, 0}); }
+            continue;
+        }
+        vec<PTRef> nargs;
+        for (std::size_t i = values.size() - static_cast<std::size_t>(size); i < values.size(); ++i) {
+            nargs.push(values[i]);
+        }
+        values.resize(values.size() - static_cast<std::size_t>(size));
+        SymRef symbol = logic.getPterm(current).symb();
         if (symDef.find(symbol) != symDef.end()) {
             TemplateFunction const & tfun = symDef.at(symbol);
             val = logic.instantiateFunctionTemplate(tfun, nargs);
@@ -61,8 +79,10 @@ PTRef Model::evaluate(PTRef term) {
             val = logic.insertTerm(symbol, std::move(nargs));
         }
         assert(val != PTRef_Undef);
-        addDerivedVal(term, val);
-        return val;
+        addDerivedVal(current, val);
+        pending.pop_back();
+        if (pending.empty()) { return val; }
+        values.push_back(val);
     }
 }
 

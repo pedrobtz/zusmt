@@ -113,7 +113,7 @@ writes it from the manifests and the scripts at every re-vendor, and both verify
 **An exception to the shared native-code rule, decided by the maintainer on 2026-12-30.** The rule
 asks for local patches as `.patch` files in `tools/patches/`, applied to upstream and checked as
 "upstream plus exactly these patches". Here the patches are two scripts of checked substitutions,
-`tools/patches/opensmt.sh` (OpenSMT's 17 numbered rules) and `tools/patches/cadical.sh`. That is
+`tools/patches/opensmt.sh` (OpenSMT's 27 numbered rules) and `tools/patches/cadical.sh`. That is
 deliberate: a rule matches a pattern and fails the re-vendor when it stops matching, where a hunk
 misapplies or rejects on any upstream edit nearby. The check is the same one the rule asks for:
 `tools/vendor/verify` and `tools/vendor/cadical/verify` compare the patched tree with the checksums
@@ -174,7 +174,7 @@ different results, and have different extras (enumeration, cardinality and DRAT 
 against interpolants and theories). Do not merge them behind one handle.
 
 Layout: `R/sat-*.R`, `tests/testthat/test-sat-*.R` and `helper-sat-*.R`, `src/zusat.c`,
-`src/zusat.h`, `src/zusat_options.cpp`, and the vendored tree in `src/vendor/cadical/`. The `.Call` names (`zusat_*`), the C prefix and the `ZUSAT_*` macros are
+`src/zusat.h`, `src/zusat_options.cpp`, `src/zusat_proof.cpp` (LRAT renumbering, #97), and the vendored tree in `src/vendor/cadical/`. The `.Call` names (`zusat_*`), the C prefix and the `ZUSAT_*` macros are
 internal and keep `zusat`'s names. None clashes with this package's `C_*` routines, and both sets
 are registered in `src/init.cc`.
 
@@ -220,10 +220,8 @@ anyway.
 | `NDEBUG` | No assertions, as `./configure` without `--check`. |
 | `QUIET` | Compile out the verbose logging machinery. |
 | `NTRACING` | Compile out proof-tracing support the package does not expose. |
-| `NCLOSEFROM` | Use the portable fd-closing loop in `file.cpp`; `closefrom(3)` is not declared on macOS. |
 | `NUNLOCKED` | No `getc_unlocked`/`putc_unlocked`. |
 | `NFLEXIBLE` | A fixed `literals[2]` in `Clause` instead of the flexible array member ISO C++ forbids, which is a `-Wpedantic` WARNING on the full profile's legs. |
-| `ZUSAT_NO_PIPES` | Compile out `file.cpp`'s compressed-file paths, which fork, exec gzip or xz, and `_exit()`. The package never opens a file through CaDiCaL. |
 
 Windows also needs `-lpsapi` (CaDiCaL's `resources.cpp` calls `GetProcessMemoryInfo`), and Unix must
 not get it. `configure` and `configure.win` write one `Makevars.in`, so the library reaches the
@@ -253,14 +251,22 @@ per-standard variable: R ignores `CXXFLAGS` for a package that declares `CXX_STD
 `src/vendor/cadical/objects.mk` (an explicit list, since R CMD check flags `$(wildcard)`), and records
 `VENDORED`, `manifest.tsv` and `checksums.sha256` under `tools/vendor/cadical/`. The patch script is
 a set of substitutions, as OpenSMT's `tools/patches/opensmt.sh` is. It reroutes CaDiCaL's stdio writes to
-`Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, compiles out the
-pipe paths, adds the `<time.h>` that `resources.cpp` needs for `CLOCK_MONOTONIC` under libc++
-(the `clang23` leg), fixes `walk.hpp`'s 8-byte `ClauseOrBinary` for 64-bit Windows (an LLP64 test
-and MinGW's MSVC bit-field layout broke its `static_assert`), and ends `citten.c` with the newline `rel-3.1.1` lacks (clang's `-pedantic`
-reports it). Each of those rules refuses to run once upstream has the newline, as the two that `rel-3.1.1` retired
-did (`#include <tuple>` in `vivify.cpp`, and the `Flags` bits valgrind reported, zusat#30). Its
-closing guard
-asserts the end state, so a rule that stops matching fails the re-vendor. It is not "vendored
+`Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, makes
+`File::read_pipe` fail instead of calling `popen` (and `File::close` call `fclose` where it called
+`pclose`), so no subprocess call is compiled, adds the `<time.h>` that `resources.cpp` needs for
+`CLOCK_MONOTONIC` under libc++ (the `clang23` leg), fixes `walk.hpp`'s 8-byte `ClauseOrBinary` for
+64-bit Windows (an LLP64 test and MinGW's MSVC bit-field layout broke its `static_assert`), and appends to
+`ccadical.cpp` an accessor for the C handle's `Solver*`, so `zusat_proof.cpp` can connect a proof tracer
+(#97). Each rule goes
+through the script's `rule` function, which counts what it changed and fails the re-vendor unless that
+is the number expected, so a rule that stops matching cannot pass quietly; the `<time.h>`,
+`walk.hpp` and `ccadical.cpp` rules also refuse to run once upstream has the line, as the two that `rel-3.1.1` retired
+did (`#include <tuple>` in `vivify.cpp`, and the `Flags` bits valgrind reported, zusat#30). The closing
+guard asserts the end state: no bare `printf`, `abort`, `exit` or write to a std stream, and no
+`popen`, `pclose`, `fork`, `exec*` or `system` call. Prepending the include keeps each file's final
+newline; the vendored files end as upstream's do. `tests/testthat/test-abi.R` checks the built shared
+object for undefined `popen`, `pclose`, `system`, `fork` and `exec*` symbols (OpenSMT's macOS
+`memUsed()` called `popen` too; rule 6 of `opensmt.sh` drops it). It is not "vendored
 unmodified", and `inst/COPYRIGHTS` says so. A second run on a clean checkout must leave `git status`
 clean.
 
