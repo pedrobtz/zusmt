@@ -5,7 +5,7 @@
 - **Pedro Baltazar**. Author, maintainer, copyright holder.
 
 - **OpenSMT authors**. Contributor, copyright holder.  
-  bundled OpenSMT sources; see LICENSE.note
+  bundled OpenSMT sources; see inst/COPYRIGHTS
 
 - **Armin Biere**. Copyright holder.  
   Author of the bundled CaDiCaL solver

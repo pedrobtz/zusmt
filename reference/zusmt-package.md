@@ -129,7 +129,7 @@ Authors:
 
 Other contributors:
 
-- OpenSMT authors (bundled OpenSMT sources; see LICENSE.note)
+- OpenSMT authors (bundled OpenSMT sources; see inst/COPYRIGHTS)
   \[contributor, copyright holder\]
 
 - Armin Biere (Author of the bundled CaDiCaL solver) \[copyright
