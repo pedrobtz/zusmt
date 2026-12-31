@@ -69,6 +69,43 @@
   `zusmt_input_too_deep` instead, leaving the solver usable. This covers
   terms that only become deep through `define-fun`: printing the unsat
   core of a 20,000-long chain crashed even on a normal build.
+- [`sat_limit()`](https://pedrobtz.github.io/zusmt/reference/sat_limit.md)
+  now bounds every solve of
+  [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md),
+  not only the first
+  ([\#63](https://github.com/pedrobtz/zusmt/issues/63)). CaDiCaL forgets
+  limits after each solve, so an enumeration under a conflict limit ran
+  its later solves unbounded. Each solve now gets the full limits that
+  were pending when
+  [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)
+  was called, and a solve that reaches one ends the enumeration as
+  incomplete.
+- [`smt_check()`](https://pedrobtz.github.io/zusmt/reference/smt_check.md)
+  with a finite `timeout` too large for the clock, 1e10 seconds or more,
+  no longer reports `"unknown"` and a timeout at once
+  ([\#61](https://github.com/pedrobtz/zusmt/issues/61)). The conversion
+  to the clock’s nanoseconds overflowed into the past. A timeout that
+  far out is now no limit, as `Inf` is.
+- A forked child, from
+  [`parallel::mcparallel()`](https://rdrr.io/r/parallel/mcparallel.html)
+  or `mclapply()`, no longer corrupts a proof its parent is recording
+  with
+  [`sat_trace_proof()`](https://pedrobtz.github.io/zusmt/reference/sat_trace_proof.md)
+  ([\#60](https://github.com/pedrobtz/zusmt/issues/60)). When the child
+  garbage-collected the solver it wrote the parent’s buffered proof
+  steps to the file a second time. The proof now belongs to the process
+  that started it: in a child the solver’s proof is abandoned unwritten
+  at collection, and
+  [`sat_add()`](https://pedrobtz.github.io/zusmt/reference/sat_add.md),
+  [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md),
+  [`sat_simplify()`](https://pedrobtz.github.io/zusmt/reference/sat_simplify.md),
+  [`sat_constrain()`](https://pedrobtz.github.io/zusmt/reference/sat_constrain.md),
+  [`sat_reserve()`](https://pedrobtz.github.io/zusmt/reference/sat_reserve.md),
+  [`sat_conclude()`](https://pedrobtz.github.io/zusmt/reference/sat_conclude.md)
+  and
+  [`sat_close_proof()`](https://pedrobtz.github.io/zusmt/reference/sat_close_proof.md)
+  refuse with an error. Solvers that are not tracing work in a child as
+  before.
 
 ## zusmt 0.1.0
 

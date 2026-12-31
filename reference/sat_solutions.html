@@ -112,7 +112,10 @@ enumeration.</p></dd>
 model must satisfy. It is applied to each solve of the enumeration and
 is not retained afterwards. A constraint already set on the solver with
 <code><a href="sat_constrain.html">sat_constrain()</a></code> would cover only the first solve, so enumerating while
-one is pending is an error.</p></dd>
+one is pending is an error.</p>
+<p>Limits set with <code><a href="sat_limit.html">sat_limit()</a></code> before the call bound each solve of the
+enumeration, each with the full budget, and are not retained afterwards.
+A solve that reaches one ends the enumeration as incomplete.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

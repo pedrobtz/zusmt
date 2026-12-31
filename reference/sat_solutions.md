@@ -70,6 +70,12 @@ sat_solutions(
   would cover only the first solve, so enumerating while one is pending
   is an error.
 
+  Limits set with
+  [`sat_limit()`](https://pedrobtz.github.io/zusmt/reference/sat_limit.md)
+  before the call bound each solve of the enumeration, each with the
+  full budget, and are not retained afterwards. A solve that reaches one
+  ends the enumeration as incomplete.
+
 - ...:
 
   Passed to methods.

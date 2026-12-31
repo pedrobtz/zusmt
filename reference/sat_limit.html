@@ -88,6 +88,9 @@ unacceptable: inside a loop, a Shiny app, or a scheduled job.</p>
 
 <p>Like assumptions, limits are consumed by the next <code><a href="sat_solve.html">sat_solve()</a></code> and are not
 retained afterwards. Set them again before each call.</p>
+<p><code><a href="sat_solutions.html">sat_solutions()</a></code> solves once per model, and applies the limits pending
+when it is called to every one of those solves, each with the full budget.
+They are consumed by the enumeration as a whole.</p>
     </div>
     <div class="section level2">
     <h2 id="values">Values<a class="anchor" aria-label="anchor" href="#values"></a></h2>

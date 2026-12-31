@@ -44,6 +44,11 @@ Like assumptions, limits are consumed by the next
 [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md)
 and are not retained afterwards. Set them again before each call.
 
+[`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)
+solves once per model, and applies the limits pending when it is called
+to every one of those solves, each with the full budget. They are
+consumed by the enumeration as a whole.
+
 ## Values
 
 `"conflicts"`, `"decisions"` and `"ticks"` bound a count of work: `0`
