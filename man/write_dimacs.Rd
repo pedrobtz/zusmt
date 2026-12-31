@@ -19,7 +19,8 @@ comment lines, so a comment can never be read back as formula.}
 \code{path}, invisibly.
 }
 \description{
-Write a formula to a DIMACS CNF file
+The file is the same bytes in every locale and on every platform: comments
+are written in UTF-8, and lines end in a line feed.
 }
 \examples{
 f <- tempfile(fileext = ".cnf")

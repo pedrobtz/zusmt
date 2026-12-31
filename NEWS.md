@@ -125,6 +125,21 @@
   the proof's stream after closing it (#98). Releasing the solver can trace
   the deletion of clauses CaDiCaL deferred, and the child closed its copy of
   the stream first, which on glibc is a use of freed memory.
+* `read_dimacs()` no longer reads a corrupt file as a different formula
+  (#100). A NUL byte ended its line, so `1 <NUL> 0` lost its `0` and joined
+  the next clause, and a truncated gzip file read as the clauses before the
+  cut. A NUL byte is now an error, and a file compressed with gzip, bzip2, xz
+  or zstd must decode completely, with nothing after its first gzip or
+  bzip2 stream. Every `read_dimacs()` error now has class
+  `zusmt_dimacs_error`, under `zusmt_error`, with a more specific class
+  first.
+* `read_dimacs()` gives the same formula in every locale (#106). It now
+  reads bytes: a comment may be in any encoding, only ASCII whitespace
+  separates tokens, and a UTF-8 byte order mark at the start is skipped. A
+  latin1 comment was refused in a UTF-8 session, and a BOM in a C one.
+  `write_dimacs()` likewise writes the same bytes everywhere: comments in
+  UTF-8, which a C session wrote as `<U+00E9>` escapes, and lines ending in
+  a line feed, where Windows wrote a carriage return too.
 
 # zusmt 0.1.0
 

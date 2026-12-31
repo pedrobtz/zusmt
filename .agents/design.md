@@ -381,3 +381,68 @@ The enumeration's `constraint` and limits now go in the solve's own
 `.Call`, rather than being set by one call and consumed by the next, so an
 interrupt between the two can no longer leave the constraint pending for
 the caller's next solve.
+
+## Corrupt and compressed DIMACS input
+
+Settled on 31 December 2026 by #100. The issue left the choice open, so this
+one is the implementer's call.
+
+`read_dimacs()` reads the file as bytes. It refuses a NUL byte anywhere,
+comments included, because no DIMACS text has one and `readLines()` used to
+end a line at it.
+
+Compressed files stay readable. `file()` decompressed gzip, bzip2, xz and
+zstd without the documentation saying so, and benchmark sets ship `.cnf.xz`,
+so refusing them would break working code. What changes is that the stream
+must decode completely. R has no one reader that checks every format, so each
+format uses one that does, and a warning while decoding is an error:
+
+- bzip2 and zstd: `memDecompress()`, which reports their truncation and CRC
+  errors.
+- xz: the `xzfile()` connection, which warns where `memDecompress()` returns
+  a truncated stream in part.
+- gzip: the `gzfile()` connection, then the file's trailer. The connection
+  checks a member's CRC only if it reaches the member's end, so a stream cut
+  short, or damaged so that it never ends, decodes in part with no warning.
+  The trailer holds the CRC-32 and the length of the content. R's only CRC-32
+  is the one `gzfile()` writes, so the decoded bytes are compressed again at
+  level 1 and the two trailers compared. `memDecompress()` is not used for
+  gzip at all. Built with libdeflate, it sizes its buffer from the trailer,
+  so a trailer claiming 4 GiB asks for 4 GiB, and on some damaged streams it
+  retried for over four minutes before failing.
+
+A gzip or bzip2 file with anything after its first stream is refused. That
+covers concatenated members (`cat a.gz b.gz`, pbzip2's output) as well as
+trailing garbage. For bzip2, `memDecompress()` ignores what follows the
+first stream, and the connection that reads every stream checks none of
+them, so the two readers' output must agree. For gzip, the trailer is the
+last member's alone, so it does not match the whole content. Users
+decompress such files first.
+
+The leniency the documentation promises is unchanged. A header that disagrees
+with the body and a final clause without its `0` are still read, because
+files in the wild do both. So a plain-text file cut short mid-clause still
+reads as the clauses before the cut. Only a compressed stream carries the
+checksum that tells a cut from an author's choice.
+
+## DIMACS is bytes
+
+Settled on 31 December 2026 by #106.
+
+`read_dimacs()` never decodes the file. Every pattern runs with
+`useBytes = TRUE` and spells its classes out in ASCII, because `[[:space:]]`
+and `[0-9]` follow the session's locale. Comments are skipped unread, so
+their encoding does not matter. Outside them, a non-ASCII byte is part of a
+token and the token is refused: a no-break space does not separate literals,
+and a fullwidth digit is not one, in any locale. An error message shows a bad
+token's bytes outside printable ASCII as `\xNN`, so the message is the same
+everywhere too.
+
+A UTF-8 byte order mark at the very start of the file is skipped. It is the
+one non-ASCII sequence an editor adds to a text file unasked, and it was
+already read in a UTF-8 session, so skipping it everywhere breaks nothing. A
+BOM anywhere else is refused as part of a token.
+
+`write_dimacs()` is held to the same rule from the other side. It writes
+comments in UTF-8 whatever the session, through a binary connection, so the
+file is identical on every platform and in every locale.
