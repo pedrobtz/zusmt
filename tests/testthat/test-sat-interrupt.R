@@ -138,8 +138,14 @@ test_that("an interrupt inside CaDiCaL's solve has class zusmt_sat_interrupted (
 })
 
 test_that("an interrupted enumeration leaves no constraint pending (#104)", {
-  formula <- interrupt_formula()
-  vars <- seq_len(11L)
+  # Longer than interrupt_formula(): about 4,700 models under the
+  # constraint, 0.1 s on a fast machine. Over that formula's 374 models,
+  # 9 ms, Windows landed none of 80 limits, since a limit lands only where R
+  # checks for an interrupt. Nothing here needs the models by brute force.
+  formula <- with_test_seed(104, {
+    lapply(1:6, function(i) sample(14L, 3L) * sample(c(-1L, 1L), 3L, TRUE))
+  })
+  vars <- seq_len(14L)
   elapsed <- fastest_elapsed(function() {
     sat_solutions(sat_solver(formula), limit = Inf, vars = vars, constraint = 1)
   })
