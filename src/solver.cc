@@ -1063,6 +1063,18 @@ extern "C" SEXP C_os_stack_remaining(void) {
     });
 }
 
+// Test hook: what the stack guard arms with for a budget from R and an
+// operating-system figure (zusmt::detail::usable_stack), so the tests can
+// straddle kStackReserve and see the fallback without a real small stack (#112).
+extern "C" SEXP C_stack_usable(SEXP budget, SEXP os_figure) {
+    return zusmt::with_firewall([&]() -> SEXP {
+        double os = Rf_asReal(os_figure);
+        if (!(os > 0)) os = 0;
+        return Rf_ScalarReal(static_cast<double>(
+            zusmt::detail::usable_stack(budget_from(budget), static_cast<std::uintptr_t>(os))));
+    });
+}
+
 // Test hook: see zusmt::arm_test_interrupt.
 extern "C" SEXP C_arm_test_interrupt(SEXP polls) {
     return zusmt::with_firewall([&]() -> SEXP {

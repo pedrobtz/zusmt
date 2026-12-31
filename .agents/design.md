@@ -43,7 +43,11 @@ a 20,000-long chain of `define-fun`s, each three levels deep, crashed
   `R_CStackStart` and `R_CStackDir` are not, in R 4.6. Where `Cstack_info()`
   gives `NA` (R embedded, or an unlimited stack), the guard asks the
   operating system for the thread's stack (`src/stack_os.cc`), and failing
-  that assumes 1 MB.
+  that assumes 1 MB (`kStackFallback`, #112): Windows' default main-thread
+  stack and the smallest of the platforms built for. The figure must not
+  exceed the real stack, since too small only refuses deep input early.
+  The arithmetic is `detail::usable_stack()`, tested through the
+  `stack_usable()` hook at, below and above the reserve.
 - The check compares `__builtin_frame_address(0)`, not the address of a
   local, because ASan can move locals to a heap-allocated fake stack.
 - The vendored solver catches only `ApiException` and `std::logic_error`

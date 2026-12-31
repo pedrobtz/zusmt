@@ -28,6 +28,7 @@ extern "C" SEXP C_probe_poll_then_check(void);
 extern "C" SEXP C_throw_from_cpp(void);
 extern "C" SEXP C_max_nesting(void);
 extern "C" SEXP C_os_stack_remaining(void);
+extern "C" SEXP C_stack_usable(SEXP budget, SEXP os_figure);
 extern "C" SEXP C_address_sanitized(void);
 
 static R_CallMethodDef const CallEntries[] = {
@@ -49,6 +50,7 @@ static R_CallMethodDef const CallEntries[] = {
     {"C_throw_from_cpp", (DL_FUNC) &C_throw_from_cpp, 0},
     {"C_max_nesting", (DL_FUNC) &C_max_nesting, 0},
     {"C_os_stack_remaining", (DL_FUNC) &C_os_stack_remaining, 0},
+    {"C_stack_usable", (DL_FUNC) &C_stack_usable, 2},
     {"C_address_sanitized", (DL_FUNC) &C_address_sanitized, 0},
     // SAT (CaDiCaL)
     {"zusat_solver_new", (DL_FUNC) &zusat_solver_new, 1},

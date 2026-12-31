@@ -167,7 +167,7 @@ class StackGuard {
 public:
     // `budget` is the number of bytes R says are left, or NaN where R does
     // not know (Cstack_info() gives NA); then the operating system's own
-    // figure for this thread's stack is used, and failing that 1 MB.
+    // figure for this thread's stack is used, and failing that kStackFallback.
     explicit StackGuard(double budget);
     ~StackGuard();
     StackGuard(StackGuard const &) = delete;
@@ -182,6 +182,13 @@ private:
 // checks and for the throw itself.
 constexpr std::uintptr_t kStackReserve = 256 * 1024;
 
+// The stack StackGuard assumes when neither R nor the operating system will
+// say (#112). 1 MB is the smallest main-thread stack of the platforms the
+// package is built for (Windows' default), and the guard only needs a figure
+// no larger than the real one: too small refuses deep input early, too large
+// would let it crash.
+constexpr std::uintptr_t kStackFallback = 1024 * 1024;
+
 namespace detail {
 // The armed guard: the frame address at arming, and how many bytes below it
 // a guarded function may start. Zero `base` means unarmed. A plain struct, not
@@ -194,6 +201,13 @@ struct StackState {
 inline StackState stack_state = {0, 0};
 
 [[noreturn]] void stack_exhausted();
+
+// How many bytes below the arming frame a guarded function may start, for
+// `budget` from R (NaN where R does not know) and the operating system's
+// figure (0 where it will not say, and read only when R does not know): the
+// budget less kStackReserve, never negative, with kStackFallback for the
+// budget when neither knows. StackGuard's arithmetic, apart for the tests.
+std::uintptr_t usable_stack(double budget, std::uintptr_t os_remaining);
 
 inline std::uintptr_t frame_address() {
 #if defined(__GNUC__) || defined(__clang__)

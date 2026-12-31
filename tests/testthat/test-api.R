@@ -398,6 +398,40 @@ test_that("on a small C stack the guard raises a classed error, and the solver s
   expect_identical(smt_check(chain), "unsat")
 })
 
+test_that("the guard straddles kStackReserve: at or below it shallow input is refused, above it runs (#112)", {
+  # kStackReserve as documented (256 KB), not read back from C, so a change
+  # to the reserve anywhere on the guard's path fails here.
+  reserve <- 256 * 1024
+  s <- smt_solver("QF_UF")
+  smt_assert(s, "(declare-const p Bool)")
+  budget <- reserve
+  local_mocked_bindings(stack_budget = function() budget)
+  for (budget in c(reserve - 1, reserve)) {
+    expect_error(smt_assert(s, nested_not(20L)), class = "zusmt_input_too_deep")
+  }
+  budget <- reserve + 256 * 1024
+  expect_silent(smt_assert(s, nested_not(20L)))
+  expect_identical(smt_check(s), "sat")
+})
+
+test_that("the guard arms with the budget less kStackReserve, and assumes 1 MB when nothing says (#112)", {
+  reserve <- 256 * 1024
+  expect_identical(stack_usable(reserve - 1), 0)
+  expect_identical(stack_usable(reserve), 0)
+  expect_identical(stack_usable(reserve + 1), 1)
+  expect_identical(stack_usable(8 * 2^20), 8 * 2^20 - reserve)
+  expect_identical(stack_usable(-1), 0)
+  # R's figure wins whenever R gives one.
+  expect_identical(stack_usable(reserve, 2^30), 0)
+  # R does not know (NA): the operating system's figure, and where it will
+  # not say either, kStackFallback's 1 MB (design.md, "Deep input").
+  expect_identical(stack_usable(NA, 2 * 2^20), 2 * 2^20 - reserve)
+  expect_identical(stack_usable(NA, 0), 2^20 - reserve)
+  # Inf is no bound, clamped to what the address space holds.
+  expect_gt(stack_usable(Inf), 2^40)
+  expect_true(is.finite(stack_usable(Inf)))
+})
+
 test_that("a 20,000-long define-fun chain with an unsat core never crashes (#93)", {
   # Segfaulted in printTerm_ on a plain -O2 build with an 8 MB stack. The core
   # comes back where the stack holds it (Windows' 64 MB) and is refused with
