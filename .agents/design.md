@@ -118,3 +118,32 @@ to charge each solve's work against it, and a limit would then mean one
 thing to `sat_solve()` and another to `sat_solutions()`. Refusing a limit
 before an enumeration, as a pending constraint is refused, would break code
 that sets one today.
+
+## A SAT solver after CaDiCaL refuses a call
+
+Settled on 31 December 2026 by #99.
+
+CaDiCaL checks its contracts as it goes, and a refusal reaches R as an error
+raised from inside it, which longjmps out of the call. Some of what the call
+did is then left behind: `ccadical_add()` checks each literal as it arrives,
+so the literals before the refused one stay in CaDiCaL's open clause, and
+the next clause added continues it. A solver in that state answers a
+different formula from the one the caller built.
+
+Checking every rule before the first literal is not possible from outside
+CaDiCaL (whether a variable is an extension variable is internal to it), so
+the handle records instead that a call is in progress. Every call into
+CaDiCaL that can change its state sets a flag in the handle before and
+clears it after; a flag still set means the last such call was abandoned.
+Every later use of that handle is refused with class `zusmt_sat_unusable`,
+and `print()` says so. The finalizer still closes the proof file and
+releases the solver. The package's own checks, and its own errors, come
+before the flag is set or after it is cleared, so only a refusal from
+CaDiCaL leaves it set. A solve stopped by an interrupt is not one: the
+terminator returns normally and the error is raised after the flag is
+cleared.
+
+No option the package accepts makes CaDiCaL refuse a literal the package's
+own checks accept: the three that did are refused by `sat_option()` (#102).
+So the flag is a backstop, reached through those options set below
+`sat_option()`, which is how the tests reach it.

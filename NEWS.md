@@ -35,6 +35,12 @@
 
 ## Bug fixes
 
+* A SAT solver that CaDiCaL refused a call on part-way through can no longer
+  give a wrong answer (#99). A literal refused in the middle of a clause left
+  the literals before it in CaDiCaL's open clause, so the next `sat_add()`
+  continued that clause and a later solve could report `"sat"` for an
+  unsatisfiable formula. Such a solver is now refused by every later call,
+  with an error of class `zusmt_sat_unusable`.
 * Deep input no longer crashes R by overflowing the C stack (#93). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small, and
   past that `smt_assert()`, `smt_unsat_core()` and the other `smt_*()`

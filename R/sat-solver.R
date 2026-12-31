@@ -212,6 +212,10 @@ sat_solver <- function(formula = NULL) {
 #' @export
 print.zusmt_sat_solver <- function(x, ...) {
   cat(sprintf("<zusmt_sat_solver> %s\n", sat_signature()))
+  if (!.Call(zusat_usable, x)) {
+    cat("  unusable: CaDiCaL refused a call part-way through\n")
+    return(invisible(x))
+  }
   cat(sprintf("  variables:      %d\n", sat_n_vars(x)))
   cat(sprintf("  active clauses: %s\n", format(sat_n_clauses(x))))
   invisible(x)
