@@ -74,12 +74,21 @@ read_dimacs <- function(path) {
   # DIMACS is bytes, so every pattern matches bytes. [[:space:]] and [0-9]
   # follow the session's locale: under UTF-8 a latin1 comment was refused
   # and under C a BOM was. Spelled-out ASCII classes and useBytes do not.
+  # PCRE, because TRE is many times slower here. Lines end at LF, CRLF or a
+  # lone CR, as for readLines(); the empty lines CRLF leaves are harmless.
   space <- "[ \t\n\v\f\r]"
-  lines <- strsplit(rawToChar(bytes), "\r\n|\r|\n", useBytes = TRUE)[[1]]
+  lines <- unlist(strsplit(
+    strsplit(rawToChar(bytes), "\n", fixed = TRUE, useBytes = TRUE)[[1]],
+    "\r",
+    fixed = TRUE,
+    useBytes = TRUE
+  ))
 
   # SATLIB instances end with a "%" line followed by a stray 0; everything
   # from there on is trailer, not formula.
-  stop_at <- which(grepl(paste0("^", space, "*%"), lines, useBytes = TRUE))
+  stop_at <- which(
+    grepl(paste0("^", space, "*%"), lines, perl = TRUE, useBytes = TRUE)
+  )
   if (length(stop_at)) {
     lines <- if (stop_at[1] == 1L) {
       character()
@@ -88,12 +97,20 @@ read_dimacs <- function(path) {
     }
   }
 
-  lines <- lines[!grepl(paste0("^", space, "*[cp]"), lines, useBytes = TRUE)]
+  comment <- grepl(
+    paste0("^", space, "*[cp]"),
+    lines,
+    perl = TRUE,
+    useBytes = TRUE
+  )
+  lines <- lines[!comment]
   if (!length(lines)) {
     return(list())
   }
 
-  tokens <- unlist(strsplit(lines, paste0(space, "+"), useBytes = TRUE))
+  tokens <- unlist(
+    strsplit(lines, paste0(space, "+"), perl = TRUE, useBytes = TRUE)
+  )
   tokens <- tokens[nzchar(tokens)]
   if (!length(tokens)) {
     return(list())
@@ -102,7 +119,12 @@ read_dimacs <- function(path) {
   # DIMACS literals are decimal integers. as.numeric() alone also accepts
   # "0x10" and "1e3", which no DIMACS tool writes, so a corrupt file would
   # read as a different formula rather than fail.
-  numeral <- grepl("^[-+]?[0123456789]+$", tokens, useBytes = TRUE)
+  numeral <- grepl(
+    "^[-+]?[0123456789]+$",
+    tokens,
+    perl = TRUE,
+    useBytes = TRUE
+  )
   if (!all(numeral)) {
     bad <- tokens[!numeral][1]
     dimacs_error(

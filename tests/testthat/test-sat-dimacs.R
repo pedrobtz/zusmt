@@ -126,7 +126,11 @@ test_that("an intact compressed file reads as its plain twin", {
   expect_length(plain, 2000L)
 
   for (type in dimacs_compressions()) {
-    expect_identical(read_dimacs(compress_to_temp(text, type)), plain, info = type)
+    expect_identical(
+      read_dimacs(compress_to_temp(text, type)),
+      plain,
+      info = type
+    )
   }
 })
 
@@ -174,7 +178,11 @@ test_that("a gzip stream damaged so that it never ends is refused", {
   # number of bytes with no warning: the trailer's length matches too. Only
   # the CRC tells.
   path <- test_path("fixtures", "never-ends.cnf.gz")
-  expect_error(read_dimacs(path), "length or CRC", class = "zusmt_dimacs_corrupt")
+  expect_error(
+    read_dimacs(path),
+    "length or CRC",
+    class = "zusmt_dimacs_corrupt"
+  )
 })
 
 test_that("a gzip trailer must record the CRC and length of what was read", {
@@ -192,7 +200,10 @@ test_that("a gzip trailer must record the CRC and length of what was read", {
   huge <- bytes
   huge[(n - 3L):n] <- as.raw(0xff)
   expect_false(gzip_trailer_matches(huge, out))
-  expect_error(read_dimacs(write_bytes_to_temp(huge)), class = "zusmt_dimacs_corrupt")
+  expect_error(
+    read_dimacs(write_bytes_to_temp(huge)),
+    class = "zusmt_dimacs_corrupt"
+  )
 
   expect_false(gzip_trailer_matches(bytes[1:10], raw()))
 })
@@ -246,15 +257,37 @@ test_that("the same bytes read the same way in every locale", {
   # was refused under UTF-8 ("unexpected token 'NA'", with warnings) and read
   # under C; a UTF-8 BOM was read under UTF-8 and refused under C.
   readable <- list(
-    latin1_comment = c(charToRaw("c Jos"), as.raw(0xe9), charToRaw(" was here\n"), body),
-    utf8_comment = c(charToRaw("c Jos"), as.raw(c(0xc3, 0xa9)), charToRaw("\n"), body),
+    latin1_comment = c(
+      charToRaw("c Jos"),
+      as.raw(0xe9),
+      charToRaw(" was here\n"),
+      body
+    ),
+    utf8_comment = c(
+      charToRaw("c Jos"),
+      as.raw(c(0xc3, 0xa9)),
+      charToRaw("\n"),
+      body
+    ),
     bom = c(as.raw(c(0xef, 0xbb, 0xbf)), body),
-    bom_before_comment = c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("c x\n"), body)
+    bom_before_comment = c(
+      as.raw(c(0xef, 0xbb, 0xbf)),
+      charToRaw("c x\n"),
+      body
+    )
   )
   for (case in names(readable)) {
     path <- write_bytes_to_temp(readable[[case]])
-    expect_identical(read_dimacs_in(path, "C"), formula, info = paste(case, "C"))
-    expect_identical(read_dimacs_in(path, utf8), formula, info = paste(case, utf8))
+    expect_identical(
+      read_dimacs_in(path, "C"),
+      formula,
+      info = paste(case, "C")
+    )
+    expect_identical(
+      read_dimacs_in(path, utf8),
+      formula,
+      info = paste(case, utf8)
+    )
   }
 
   # Outside a comment, a non-ASCII byte is never whitespace or a digit, in
@@ -275,8 +308,16 @@ test_that("the same bytes read the same way in every locale", {
 })
 
 test_that("a bad token is shown escaped, whatever its bytes", {
-  path <- write_bytes_to_temp(c(charToRaw("1 x"), as.raw(0xe9), charToRaw(" 0\n")))
-  expect_error(read_dimacs(path), "unexpected token 'x\\\\xe9'", class = "zusmt_dimacs_bad_token")
+  path <- write_bytes_to_temp(c(
+    charToRaw("1 x"),
+    as.raw(0xe9),
+    charToRaw(" 0\n")
+  ))
+  expect_error(
+    read_dimacs(path),
+    "unexpected token 'x\\\\xe9'",
+    class = "zusmt_dimacs_bad_token"
+  )
 
   long <- write_lines_to_temp(paste0("1 ", strrep("z", 500), " 0"))
   err <- tryCatch(read_dimacs(long), error = identity)
@@ -307,4 +348,14 @@ test_that("write_dimacs() writes the same bytes in every locale, and they read b
   path <- write_bytes_to_temp(bytes)
   expect_identical(read_dimacs_in(path, "C"), clauses)
   expect_identical(read_dimacs_in(path, utf8), clauses)
+})
+
+test_that("CRLF and lone CR line ends read as LF ones do", {
+  # readLines() ended a line at each; a comment must still end at a CR.
+  formula <- list(c(1L, -2L), 3L)
+  for (eol in c("\n", "\r\n", "\r")) {
+    text <- paste0("c x", eol, "p cnf 3 2", eol, "1 -2 0", eol, "3 0", eol)
+    path <- write_bytes_to_temp(charToRaw(text))
+    expect_identical(read_dimacs(path), formula, info = encodeString(eol))
+  }
 })
