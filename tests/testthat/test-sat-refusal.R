@@ -1,4 +1,5 @@
-# What a solver does after CaDiCaL refuses a call part-way through (#99).
+# What a solver does after CaDiCaL refuses a call part-way through (#99), and
+# the options that make it refuse literals the package accepts (#102).
 
 test_that("a solver CaDiCaL refused mid-clause is unusable, never wrong (#99)", {
   # Each of these options makes CaDiCaL check the literals of a clause one
@@ -62,4 +63,43 @@ test_that("a traced solver that became unusable still closes its proof file (#99
   gc()
   # closed by the finalizer: removable everywhere, Windows included
   expect_true(file.remove(path))
+})
+
+test_that("options that make CaDiCaL refuse accepted literals cannot be set (#102)", {
+  for (name in c("factor", "factorcheck", "checkfrozen")) {
+    s <- sat_solver()
+    before <- sat_option(s, name)
+    expect_error(
+      sat_option(s, name, 1),
+      class = "zusmt_sat_unsupported_option",
+      info = name
+    )
+    expect_identical(sat_option(s, name), before, info = name)
+  }
+  # the other options are unaffected
+  s <- sat_solver()
+  expect_identical(sat_option(s, "elim", 0), 0L)
+})
+
+test_that("a cardinality encoding solves after factor is refused (#102)", {
+  s <- sat_solver()
+  expect_error(sat_option(s, "factor", 1), class = "zusmt_sat_unsupported_option")
+  sat_reserve(s, 12)
+  sat_at_most(s, 1:12, 1, "pairwise")
+  sat_simplify(s)
+  # no extension variables: the count is the user's, and every one has a value
+  expect_identical(sat_n_vars(s), 12L)
+  sol <- sat_solve(s)
+  expect_identical(sat_status(sol), "sat")
+  expect_lte(sum(sat_value(s, 1:12)), 1L)
+
+  s <- sat_solver()
+  expect_error(sat_option(s, "factor", 1), class = "zusmt_sat_unsupported_option")
+  sat_reserve(s, 12)
+  sat_at_most(s, 1:12, 2, "sequential")
+  sat_simplify(s)
+  sols <- sat_solutions(s, vars = 1:12, limit = Inf)
+  expect_true(sat_complete(sols))
+  # 1 + 12 + choose(12, 2) ways to pick at most two of twelve
+  expect_identical(sat_n_solutions(sols), 1L + 12L + 66L)
 })

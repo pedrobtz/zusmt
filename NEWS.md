@@ -41,6 +41,12 @@
   continued that clause and a later solve could report `"sat"` for an
   unsatisfiable formula. Such a solver is now refused by every later call,
   with an error of class `zusmt_sat_unusable`.
+* `sat_option()` refuses to set CaDiCaL's `factor`, `factorcheck` and
+  `checkfrozen` options, with an error of class
+  `zusmt_sat_unsupported_option` (#102). Under `factor`, CaDiCaL adds
+  variables of its own, which `sat_n_vars()` counted as the caller's, so
+  `sat_solve()`, `sat_value()` and `sat_solutions()` aborted, and all three
+  options make CaDiCaL refuse literals zusmt accepts.
 * Deep input no longer crashes R by overflowing the C stack (#93). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small, and
   past that `smt_assert()`, `smt_unsat_core()` and the other `smt_*()`

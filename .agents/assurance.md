@@ -99,7 +99,7 @@ knows the answer:
 | SAT: LRAT proof out | lrat-check or cake_lpr accepts each LRAT proof | gap #77 |
 | SAT: cardinality encodings, R to CNF | brute force: the admitted set equals the expected set for every n in 1 to 5 and k in 0 to n, for at most, at least and exactly, both encodings and auto | tests/testthat/test-sat-cardinality.R |
 | SAT: enumeration, `sat_solutions()` | brute-force model sets (with a constraint), `satisfies_all()` on each model, distinctness, projection counts | tests/testthat/test-sat-enumerate.R, test-sat-soundness.R |
-| SAT: option names in, `sat_option()` | CaDiCaL's own option table (`zusat_option_range`), and a get and set round trip | tests/testthat/test-sat-controls.R, test-sat-soundness.R |
+| SAT: option names in, `sat_option()` | CaDiCaL's own option table (`zusat_option_range`), and a get and set round trip; `factor`, `factorcheck` and `checkfrozen` refused, and a cardinality encoding counted and solved after the refusal | tests/testthat/test-sat-controls.R, test-sat-soundness.R, test-sat-refusal.R |
 | SAT: limit names in, `sat_limit()` | each name in the R list is valid in CaDiCaL's limit table | gap #78 |
 <!-- markdownlint-enable MD013 -->
 

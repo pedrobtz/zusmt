@@ -395,6 +395,13 @@ sat_n_clauses <- function(solver) {
 #' Each option has a range, and a value outside it is an error. CaDiCaL itself
 #' would clamp it to the nearest bound without saying so.
 #'
+#' Three options cannot be set, and setting one is an error of class
+#' `zusmt_sat_unsupported_option`: `"factor"`, `"factorcheck"` and
+#' `"checkfrozen"`. `"factor"` has CaDiCaL add variables of its own, which
+#' [sat_n_vars()] would count as yours and which no later clause may use, and
+#' it and the other two make CaDiCaL refuse literals that zusmt accepts, which
+#' leaves the solver unusable. Reading them is allowed.
+#'
 #' @param solver A `zusmt_sat_solver`.
 #' @param name A single option name.
 #' @param value A whole number to set, within the option's range. When
@@ -417,6 +424,24 @@ sat_option <- function(solver, name, value) {
   }
   if (missing(value)) {
     return(.Call(zusat_get_option, solver, name))
+  }
+  # factor (bounded variable addition) introduces extension variables: CaDiCaL
+  # counts them in sat_n_vars(), and refuses any literal over them, or over a
+  # variable not declared first. factorcheck = 2 and checkfrozen refuse
+  # literals the same way. None of that fits an API that numbers variables
+  # implicitly, and a refusal part-way through a clause leaves the solver
+  # unusable (#99, #102).
+  if (name %in% c("factor", "factorcheck", "checkfrozen")) {
+    raise_condition(
+      "zusmt_sat_unsupported_option",
+      sprintf(
+        paste0(
+          "option '%s' cannot be set: it makes CaDiCaL add variables of its ",
+          "own or refuse literals zusmt accepts"
+        ),
+        name
+      )
+    )
   }
   # Validated before as.integer(), which would turn 1.9 into 1 and NA or an
   # overflow into NA_integer_ -- each a stored value nobody asked for.

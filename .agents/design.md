@@ -147,3 +147,25 @@ No option the package accepts makes CaDiCaL refuse a literal the package's
 own checks accept: the three that did are refused by `sat_option()` (#102).
 So the flag is a backstop, reached through those options set below
 `sat_option()`, which is how the tests reach it.
+
+## CaDiCaL options that do not fit the API
+
+Settled on 31 December 2026 by #102. The issue offered supporting `factor`
+or refusing it; this is the conservative call.
+
+`sat_option()` refuses to set `factor`, `factorcheck` and `checkfrozen`,
+with class `zusmt_sat_unsupported_option`, and reading them is allowed. A
+sweep of every option at both bounds found only these three misbehaving.
+`factor` (bounded variable addition) adds extension variables above the
+user's. CaDiCaL counts them in `ccadical_vars()`, which is what
+`sat_n_vars()`, the default `vars` and every model read walk, and it refuses
+any literal over them or over a variable not declared first. The package
+numbers variables implicitly, by the literals it sees, and allocates
+cardinality auxiliaries above the highest so far, so supporting `factor`
+would mean declaring every variable before use and reporting user
+variables separately from CaDiCaL's count. `factorcheck = 2` and
+`checkfrozen` make CaDiCaL refuse literals the same way, and a literal
+refused part-way through a clause leaves the solver unusable (#99).
+
+The refusal is in R. The C entry point still sets them, so the tests can
+reach the state #99's guard protects against.
