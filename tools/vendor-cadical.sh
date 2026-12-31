@@ -137,9 +137,9 @@ CHECKSUMS="$PKG_ROOT/tools/vendor/cadical/checksums.sha256"
 mkdir -p "$PKG_ROOT/tools/vendor/cadical"
 
 {
-  printf 'name\trepo\tref\tcommit\tversion\tdest\n'
-  printf 'cadical\t%s\t%s\t%s\t%s\t%s\n' \
-    "$REPO" "$REF" "$COMMIT" "$VERSION" "src/vendor/cadical"
+  printf 'name\trepo\tref\tcommit\tversion\tdest\tlicence\n'
+  printf 'cadical\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$REPO" "$REF" "$COMMIT" "$VERSION" "src/vendor/cadical" "src/vendor/cadical/LICENSE"
 } > "$MANIFEST"
 
 # Checksums are recorded over paths relative to the package root and sorted,
