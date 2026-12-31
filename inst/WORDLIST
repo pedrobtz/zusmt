@@ -1,3 +1,4 @@
+BOM
 Biere
 CDCL
 CMD
@@ -13,7 +14,6 @@ Fazekas
 Fleury
 Froleyks
 GMP
-Hyvärinen
 IDRUP
 Interpolants
 LIDRUP
@@ -22,6 +22,7 @@ Licence
 Logics
 Marescotti
 Modelling
+NUL
 OpenSMT
 OpenSMT's
 Pollitt
@@ -39,6 +40,7 @@ VeriPB
 arity
 artefact
 ary
+bzip
 catchable
 checkable
 checksums
@@ -50,7 +52,10 @@ destructors
 doi
 dplyr
 finalizers
+gctorture
 ggplot
+glibc
+gzip
 honoured
 inprocessing
 interpolant
@@ -75,3 +80,7 @@ unsatisfiable
 upstream's
 vendored
 vendoring
+withr
+xz
+zstd
+zusat

@@ -28,6 +28,16 @@ jobs:
       # nold: R built --disable-long-double, which matters for a package whose
       # model values are rationals converted to doubles.
       nold: true
+      # The shared default plus Windows with R-devel, which nothing else
+      # checks: the containers cover CRAN's Linux r-devel flavours only. The
+      # runner legs run in the full profile; a pull request's quick profile
+      # has its own one-leg list.
+      runners: >-
+        [{"os": "macos-latest", "r": "release"},
+         {"os": "windows-latest", "r": "release"},
+         {"os": "windows-latest", "r": "devel"},
+         {"os": "ubuntu-latest", "r": "release"},
+         {"os": "ubuntu-latest", "r": "oldrel-1"}]
 
       # TRIAL: re-enabled against r-actions@main, whose nosuggests job now
       # builds with --no-build-vignettes. Previously R CMD build called
