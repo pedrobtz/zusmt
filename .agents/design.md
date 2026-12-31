@@ -78,6 +78,14 @@ write the parent's buffered steps a second time. If `/dev/null` cannot be
 opened, the stream is left open and unflushed, a leak in the child rather
 than a corrupt proof.
 
+CaDiCaL's side of the proof is closed before any of that, in the child as
+in the owner (#98). Releasing the solver writes to the proof: it traces the
+deletion of garbage binary clauses it deferred, and skips that only once its
+own `File` is closed, which writes nothing since CaDiCaL does not own the
+`FILE`. The fork guard as first written closed the `FILE` and then released
+the solver, so the release wrote to a stream already closed, which glibc has
+freed.
+
 This is the owner guard the sibling packages use: mdbx and zuhttp also
 abandon, and refuse to use, what a foreign process inherited. Refusing
 in the child, rather than letting it solve without a proof, keeps the

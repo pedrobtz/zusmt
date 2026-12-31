@@ -72,6 +72,10 @@
   `sat_constrain()`, `sat_reserve()`, `sat_conclude()` and
   `sat_close_proof()` refuse with an error. Solvers that are not tracing
   work in a child as before.
+* A forked child that collects a solver tracing a proof no longer writes to
+  the proof's stream after closing it (#98). Releasing the solver can trace
+  the deletion of clauses CaDiCaL deferred, and the child closed its copy of
+  the stream first, which on glibc is a use of freed memory.
 
 # zusmt 0.1.0
 

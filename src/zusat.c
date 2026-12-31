@@ -183,7 +183,15 @@ static void check_proof_owner(const zusat_handle *h) {
    it. The descriptor is pointed at /dev/null first, so the buffer the fork
    copied goes nowhere even if this process later flushes every stream
    (exit() does); then the FILE is closed. Without /dev/null it is left
-   open, unflushed: a leak in a child, not a corrupt proof. */
+   open, unflushed: a leak in a child, not a corrupt proof.
+
+   CaDiCaL's side must be closed first. Its tracer writes to the FILE until
+   then, and releasing the solver does write: ~Internal traces the deletion
+   of garbage binary clauses it deferred, skipped only once CaDiCaL's own
+   File is closed. Closing that File writes nothing (CaDiCaL does not own
+   the FILE, so it only lets go of it). Closing the FILE here first had the
+   release write to a stream already fclose()d, which glibc has freed
+   (#98). */
 static void abandon_proof(zusat_handle *h) {
 #if !defined(_WIN32)
   int sink = open("/dev/null", O_WRONLY);
@@ -201,20 +209,22 @@ static void abandon_proof(zusat_handle *h) {
 static void zusat_finalize(SEXP xptr) {
   zusat_handle *h = (zusat_handle *) R_ExternalPtrAddr(xptr);
   if (h != NULL) {
-    /* In a fork, neither CaDiCaL's side nor fclose: both would write the
-       parent's buffered steps to its file. Releasing the solver writes
-       nothing to the proof (its tracer does not own the FILE). */
-    if (proof_foreign(h))
-      abandon_proof(h);
     if (h->proof != NULL) {
-      /* Flush CaDiCaL's side first, or the tail of the proof is lost. Only
-         if it actually started tracing: close_proof_trace requires a live
-         tracer and would raise from inside a finalizer otherwise. */
+      /* CaDiCaL's side first, in every process, so nothing it does later --
+         releasing the solver included -- writes to the FILE. Only if it
+         actually started tracing: close_proof_trace requires a live tracer
+         and would raise from inside a finalizer otherwise. */
       if (h->proof_traced)
         ccadical_close_proof(h->solver);
-      fclose(h->proof);
-      h->proof = NULL;
       h->proof_traced = 0;
+      /* In a fork, no fclose: it would write the parent's buffered steps to
+         the parent's file. */
+      if (proof_foreign(h)) {
+        abandon_proof(h);
+      } else {
+        fclose(h->proof);
+        h->proof = NULL;
+      }
     }
     ccadical_release(h->solver);
     free(h);
