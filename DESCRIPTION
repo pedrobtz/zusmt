@@ -1,7 +1,7 @@
 Package: zusmt
 Title: Satisfiability Modulo Theories and Boolean Satisfiability with
     'OpenSMT' and 'CaDiCaL'
-Version: 0.1.0.9000
+Version: 0.2.0
 Authors@R: c(
     person("Pedro", "Baltazar", , "pedrobtz@gmail.com", role = c("aut", "cre", "cph")),
     person("OpenSMT authors", role = c("ctb", "cph"),
