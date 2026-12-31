@@ -97,7 +97,7 @@ knows the answer:
 | SAT: DRAT text proof out | drat-trim reports `s VERIFIED`, but it is installed in no workflow, so these tests skip in CI | gap #76 |
 | SAT: DRAT binary proof out | equivalent inputs compared: the binary proof decodes to exactly the text proof's steps, with a CRLF negative control | tests/testthat/test-sat-proof.R |
 | SAT: LRAT proof out | lrat-check or cake_lpr accepts each LRAT proof | gap #77 |
-| SAT: cardinality encodings, R to CNF | brute force: the admitted set equals the expected set for every n in 1 to 5 and k in 0 to n, for at most, at least and exactly, both encodings and auto | tests/testthat/test-sat-cardinality.R |
+| SAT: cardinality encodings, R to CNF | brute force: the admitted set equals the expected set for every n in 1 to 5 and k in 0 to n, for at most, at least and exactly, both encodings and auto; and auto past its threshold, where it takes the sequential counter, at n = 8 for each kind (#113) | tests/testthat/test-sat-cardinality.R |
 | SAT: enumeration, `sat_solutions()` | brute-force model sets (with a constraint), `satisfies_all()` on each model, distinctness, projection counts | tests/testthat/test-sat-enumerate.R, test-sat-soundness.R |
 | SAT: option names in, `sat_option()` | CaDiCaL's own option table (`zusat_option_range`), and a get and set round trip | tests/testthat/test-sat-controls.R, test-sat-soundness.R |
 | SAT: limit names in, `sat_limit()` | each name in the R list is valid in CaDiCaL's limit table | gap #78 |

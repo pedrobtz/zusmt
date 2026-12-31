@@ -43,9 +43,26 @@ test_that("the auto encoding agrees with both explicit ones", {
   for (n in 1:5) {
     for (k in 0:n) {
       expect_encodes_exactly(n, k, "at_most", "auto")
+      expect_encodes_exactly(n, k, "at_least", "auto")
       expect_encodes_exactly(n, k, "exactly", "auto")
     }
   }
+})
+
+test_that("the auto encoding past its threshold is brute-forced too (#113)", {
+  # Up to n = 5, choose(n, k + 1) never exceeds 10, so every auto case above
+  # is pairwise. At n = 8 an at-most-3 needs choose(8, 4) = 70 > 64 pairwise
+  # clauses, so auto takes the sequential counter, which the explicit tests
+  # never run past n = 5. at_least 5 of 8 is at_most 3 of the negations.
+  expect_identical(choose_encoding("auto", 8L, 3L), "sequential")
+  expect_identical(choose_encoding("auto", 8L, 4L), "pairwise")
+  expect_encodes_exactly(8, 3, "at_most", "auto")
+  expect_encodes_exactly(8, 5, "at_least", "auto")
+  expect_encodes_exactly(8, 3, "exactly", "auto")
+  # And auxiliaries were allocated, so this was the counter.
+  s <- sat_solver()
+  sat_at_most(s, 1:8, 3)
+  expect_gt(sat_n_vars(s), 8L)
 })
 
 test_that("auxiliary variables do not collide with the literals", {
