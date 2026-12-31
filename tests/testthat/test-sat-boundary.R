@@ -4,12 +4,7 @@
 # are the last line of defence for anything that reaches C another way, and
 # the variable ceiling among them is what stands between a stray literal and
 # the OOM killer. test-boundary.R does the same for the SMT half.
-#
-# The entry points take what the R layer passes: a batch of clauses with an
-# optional auxiliary range (#103), and a solve with an optional constraint and
-# limits for that solve alone (#104). These two wrap the common case.
-add_clause_c <- function(s, lits) .Call(zusat_add_clauses, s, list(lits), NULL)
-solve_c <- function(s, assumptions) .Call(zusat_solve, s, assumptions, NULL, NULL)
+# add_clause_c() and solve_c() are in helper-sat-boundary.R.
 
 test_that("every literal entry point refuses NA, 0 and one past the ceiling", {
   max <- .Call(zusat_max_var_get)
