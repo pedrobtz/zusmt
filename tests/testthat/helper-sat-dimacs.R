@@ -28,13 +28,17 @@ chain_cnf <- function(n) {
 }
 
 # The compression formats R's file() opens transparently, which read_dimacs()
-# must therefore read or refuse, never read in part. zstd needs R >= 4.5.
+# must therefore read or refuse, never read in part. zstd only where this R
+# was built with it.
 dimacs_compressions <- function() {
-  types <- c("gzip", "bzip2", "xz")
-  if ("zstd" %in% eval(formals(memDecompress)$type)) {
-    types <- c(types, "zstd")
-  }
-  types
+  zstd <- tryCatch(
+    {
+      memCompress(charToRaw("x"), "zstd")
+      TRUE
+    },
+    error = function(e) FALSE
+  )
+  c("gzip", "bzip2", "xz", if (zstd) "zstd")
 }
 
 compress_to_temp <- function(text, type) {

@@ -105,7 +105,7 @@ test_that("a NUL byte is refused, not read as the end of a line", {
   in_clause <- c(charToRaw("p cnf 1 2\n1 "), as.raw(0), charToRaw(" 0\n-1 0\n"))
   expect_error(
     read_dimacs(write_bytes_to_temp(in_clause)),
-    "NUL byte at byte 13",
+    "a NUL at byte 13",
     class = "zusmt_dimacs_nul"
   )
 

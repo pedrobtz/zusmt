@@ -31,11 +31,11 @@ every SATLIB instance unsatisfiable.
 }
 
 It is strict about what can only be corruption. A file compressed with
-gzip, bzip2, xz or zstd (zstd from R 4.5) is decompressed, and must decode
-completely: a truncated or damaged stream is an error, not the clauses
-before the damage. So is a gzip or bzip2 file with anything after its first
-stream, such as a second one appended to it (decompress those first). A NUL
-byte anywhere is an error too.
+gzip, bzip2, xz or zstd (where R supports zstd) is decompressed, and must
+decode completely: a truncated or damaged stream is an error, not the
+clauses before the damage. So is a gzip or bzip2 file with anything after
+its first stream, such as a second one appended to it (decompress those
+first). A NUL byte anywhere is an error too.
 
 The file is read as bytes, so the result does not depend on the session's
 locale. Comments may be in any encoding, since they are skipped unread;
