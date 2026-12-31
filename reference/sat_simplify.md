@@ -39,7 +39,7 @@ s <- sat_solver(list(c(1, 2), c(-1, 2), c(1, -2)))
 sat_simplify(s)
 #> [1] "unknown"
 sat_solve(s)
-#> <zusmt_sat_solution> sat  (2 variables, 0 active clauses, 0.001s)
+#> <zusmt_sat_solution> sat  (2 variables, 0 active clauses, 0.000s)
 #>  variable value
 #>         1  TRUE
 #>         2  TRUE
