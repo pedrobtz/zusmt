@@ -36,3 +36,31 @@ is_std_symbol <- function(syms) {
   grepl("^_Z(GV)?(T[ISVT]|Z)?N?[rVK]*[RO]?(St|9__gnu_cxx)", syms) |
     grepl("^_Zn[wa][mj]Pv$|^_Zd[la]PvS_$", syms)
 }
+
+# The dynamic symbols a shared object needs from elsewhere, as nm prints them,
+# without the version suffix glibc adds (`popen@GLIBC_2.2.5`) and, on macOS,
+# without the underscore Mach-O puts before every C symbol.
+undefined_symbols <- function(path) {
+  sys <- Sys.info()[["sysname"]]
+  if (sys == "Linux") {
+    out <- system2("nm", c("-D", "--undefined-only", shQuote(path)), stdout = TRUE)
+  } else if (sys == "Darwin") {
+    out <- system2("nm", c("-gu", shQuote(path)), stdout = TRUE)
+  } else {
+    return(NULL)
+  }
+  syms <- sub("^.* ", "", out)
+  syms <- sub("@.*$", "", syms)
+  if (sys == "Darwin") syms <- sub("^_", "", syms)
+  syms[nzchar(syms)]
+}
+
+# Calls that start a process. CaDiCaL reads compressed files through popen,
+# which tools/patches/cadical.sh removes, and R CMD check rejects code that can
+# run a command; nothing in this package should need any of these. Exact
+# names, so that libc++'s `__throw_system_error` is not mistaken for system().
+is_subprocess_symbol <- function(syms) {
+  syms %in% c("popen", "pclose", "_popen", "_pclose", "system", "fork",
+              "vfork", "execv", "execve", "execvp", "execl", "execle",
+              "execlp", "posix_spawn", "posix_spawnp")
+}

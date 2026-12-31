@@ -37,3 +37,25 @@ test_that("is_std_symbol() keeps out the package's and the solvers' names", {
   expect_true(all(is_std_symbol(std)))
   expect_false(any(is_std_symbol(ours)))
 })
+
+test_that("the shared object calls nothing that starts a process", {
+  skip_on_cran()
+  skip_on_os("windows")
+  skip_if(!nzchar(Sys.which("nm")), "nm not available")
+  path <- getLoadedDLLs()[["zusmt"]][["path"]]
+  syms <- undefined_symbols(path)
+  skip_if(is.null(syms))
+  # A guard that found nothing to read would pass vacuously.
+  expect_true("Rf_error" %in% syms)
+  expect_identical(syms[is_subprocess_symbol(syms)], character())
+})
+
+test_that("is_subprocess_symbol() names the calls and not their look-alikes", {
+  expect_true(all(is_subprocess_symbol(
+    c("popen", "pclose", "_popen", "system", "fork", "execvp", "posix_spawn")
+  )))
+  expect_false(any(is_subprocess_symbol(
+    c("Rf_error", "fopen", "fclose", "_ZNSt3__120__throw_system_errorEiPKc",
+      "__cxa_throw", "fdopen", "exit")
+  )))
+})

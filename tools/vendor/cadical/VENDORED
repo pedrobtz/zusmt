@@ -5,6 +5,7 @@ commit:  601d873c26b9061c6f35a5a39d59a18ed175010e
 
 Regenerate with: tools/vendor-cadical.sh rel-3.1.1
 Local modifications: applied by tools/patches/cadical.sh, which reroutes
-CaDiCaL's output and fatal paths to R's C API and compiles out the fork/exec
-pipe code. See that script for what each rewrite does and why. The rest of
+CaDiCaL's output and fatal paths to R's C API and makes File::read_pipe fail
+instead of popen()ing a decompressor. See that script for what each rewrite
+does and why; each one fails the re-vendor if it matches nothing. The rest of
 the build is configured via -D flags in src/Makevars.in.

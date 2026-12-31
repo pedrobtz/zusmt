@@ -71,7 +71,7 @@ grep -oE '^[[:space:]]*run [a-zA-Z0-9_.-]+ [0-9]+' "$RUN_SH" |
   done
 
 
-# Adapt the tree to R's C API (output, fatal paths, no fork/exec) before
+# Adapt the tree to R's C API (output, fatal paths, no popen) before
 # anything is recorded, so checksums cover exactly what gets compiled.
 ( cd "$PKG_ROOT" && ./tools/patches/cadical.sh )
 
@@ -119,8 +119,9 @@ commit:  $COMMIT
 
 Regenerate with: tools/vendor-cadical.sh $REF
 Local modifications: applied by tools/patches/cadical.sh, which reroutes
-CaDiCaL's output and fatal paths to R's C API and compiles out the fork/exec
-pipe code. See that script for what each rewrite does and why. The rest of
+CaDiCaL's output and fatal paths to R's C API and makes File::read_pipe fail
+instead of popen()ing a decompressor. See that script for what each rewrite
+does and why; each one fails the re-vendor if it matches nothing. The rest of
 the build is configured via -D flags in src/Makevars.in.
 EOT
 

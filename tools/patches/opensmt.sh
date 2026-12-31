@@ -166,6 +166,14 @@ patch_exact common/Timer.h \
 patch_exact common/SystemQueries.h \
   's|#include <sys/resource.h>|#include <r_rusage.h>|' \
   'sys/resource.h -> the getrusage() shim'
+#    On macOS and FreeBSD memUsed() runs `ps` through popen()/pclose(), which
+#    R CMD check rejects and tests/testthat/test-abi.R looks for in the built
+#    object. It feeds only the "Memory used" lines of proof transformation at
+#    verbosity 2, and is already a stub returning 0 on every other platform
+#    (Windows, for one), so that branch is deleted and macOS takes the stub.
+patch_exact common/SystemQueries.h \
+  '/^#elif defined(__FreeBSD__) || defined(__OSX__) || defined(__APPLE__)$/,/^#else \/\/ stub/{/^#else/!d;}' \
+  'memUsed(): drop the popen() of ps on macOS and FreeBSD'
 #    Both <sys/wait.h> includes are vestigial: neither file calls fork(),
 #    wait(), waitpid() or anything else from it.
 patch_exact tsolvers/THandler.cc \
@@ -515,6 +523,18 @@ if grep -rnE '^[[:space:]]*(inline[[:space:]]+)?(static[[:space:]]+)?thread_loca
   echo "On mingw each translation unit emits its own TLS init wrapper and the" >&2
   echo "link fails with 'multiple definition of TLS init function'. Move it" >&2
   echo "inside an accessor: static thread_local T x; within the function body." >&2
+  exit 1
+fi
+echo "    none"
+
+# No call that starts a process. SystemQueries.h's macOS branch ran `ps`
+# through popen(); the rule in section 6 stubs it, and this keeps one from
+# coming back with a version bump. (CaDiCaL's equivalent is the closing guard
+# in tools/patches/cadical.sh; tests/testthat/test-abi.R checks the object.)
+echo "==> checking for process-spawning calls"
+if grep -rnE "(^|[^_[:alnum:]'])(popen|pclose|fork|vfork|execv|execvp|execve|system)[[:space:]]*\\(" \
+     "${vendor}" --include='*.cc' --include='*.h'; then
+  echo "ERROR: the lines above call a function that starts a process." >&2
   exit 1
 fi
 echo "    none"

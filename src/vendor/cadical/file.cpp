@@ -246,7 +246,7 @@ FILE *File::read_pipe (Internal *internal, const char *fmt, const int *sig,
   size_t cmd_size = strlen (fmt) + strlen (path);
   char *cmd = new char[cmd_size];
   snprintf (cmd, cmd_size, fmt, path);
-  FILE *res = popen (cmd, "r");
+  FILE *res = (FILE *) 0;
   delete[] cmd;
   return res;
 }
@@ -330,7 +330,7 @@ void File::close (bool print) {
   if (close_file == 2) {
     if (print)
       MSG ("closing input pipe to read '%s'", name ());
-    pclose (file);
+    fclose (file);
   }
 
   file = 0; // mark as closed
