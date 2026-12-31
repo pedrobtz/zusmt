@@ -17,10 +17,3 @@ with_test_seed <- function(seed, code) {
   set.seed(seed)
   code
 }
-
-# The fastest of three timings of `f()`, in elapsed seconds. The first run
-# of a function is slower (byte compilation, warm caches), so a single
-# timing overstates how long a later run takes.
-fastest_elapsed <- function(f) {
-  min(vapply(1:3, function(i) system.time(f())[["elapsed"]], numeric(1)))
-}

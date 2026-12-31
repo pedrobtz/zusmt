@@ -159,8 +159,11 @@ changes below that concern the `sat_*` functions are relative to `zusat`
   the auto cardinality encoding is brute-forced past its threshold (#113),
   every C check the R layer masks is called directly (#115), the fork guard
   and limits spent before an enumeration are tested (#111, #116), a test's
-  seed is scoped with withr (#110), and gctorture runs the SAT tests too
-  (#109, #117).
+  seed is scoped with withr (#110), gctorture runs the SAT tests too
+  (#109, #117), and the interrupt tests land an interrupt at every site of
+  an add, a solve and an enumeration through a test hook (#80).
+* An interrupt already pending when `sat_add()`, a cardinality constraint
+  or a solve starts now stops it before it changes the solver (#80).
 
 # zusmt 0.1.0
 

@@ -461,9 +461,63 @@ static void check_interrupt_body(void *ignored) {
   R_CheckUserInterrupt();
 }
 
+/* The interrupt sites, and a test hook over them (#80). An interrupt can
+   land at three kinds of place in the SAT half: between R evaluations, at
+   the entry of a batch add or a solve (interrupt_site(), before the call
+   changes anything), and at each poll of CaDiCaL's terminator. The last two
+   count down a countdown that tests arm with zusat_arm_test_interrupt(n):
+   the site where it reaches zero behaves as a user interrupt there would,
+   so a test can land an interrupt at every site in turn rather than sweep
+   a wall-clock limit and hope. Nothing arms it outside the tests. */
+static int test_interrupt_countdown = -1;
+static int test_interrupt_sites = 0;
+
+static int test_interrupt_fires(void) {
+  test_interrupt_sites++;
+  if (test_interrupt_countdown < 0)
+    return 0;
+  if (test_interrupt_countdown == 0) {
+    test_interrupt_countdown = -1;
+    return 1;
+  }
+  test_interrupt_countdown--;
+  return 0;
+}
+
+/* Arms the hook to fire at the n-th site from now, counted from 0, or
+   disarms it for n < 0. Returns the number of sites passed since the last
+   call, so a test can count the sites an operation has. */
+SEXP zusat_arm_test_interrupt(SEXP n) {
+  if (TYPEOF(n) != INTSXP || XLENGTH(n) != 1 || INTEGER(n)[0] == NA_INTEGER)
+    Rf_error("n must be a single integer");
+  int passed = test_interrupt_sites;
+  test_interrupt_sites = 0;
+  test_interrupt_countdown = INTEGER(n)[0] < 0 ? -1 : INTEGER(n)[0];
+  return Rf_ScalarInteger(passed);
+}
+
+/* At the entry of a call that changes the solver, after its checks and
+   before its first change: an interrupt already pending lands here, so it
+   stops the call before anything is added, rather than after it all is. No
+   resource is held, so R_CheckUserInterrupt() may longjmp. When the test
+   hook fires here it signals R's interrupt condition the same way, through
+   signal_test_interrupt() in R/sat-solver.R. */
+static void interrupt_site(void) {
+  if (test_interrupt_fires()) {
+    SEXP name = PROTECT(Rf_mkString("zusmt"));
+    SEXP ns = PROTECT(R_FindNamespace(name));
+    SEXP fun = PROTECT(Rf_findFun(Rf_install("signal_test_interrupt"), ns));
+    SEXP call = PROTECT(Rf_lang1(fun));
+    Rf_eval(call, ns);
+    UNPROTECT(4);
+  }
+  R_CheckUserInterrupt();
+}
+
 static int terminate_cb(void *state) {
   int *interrupted = (int *) state;
-  if (R_ToplevelExec(check_interrupt_body, NULL) == FALSE) {
+  if (test_interrupt_fires() ||
+      R_ToplevelExec(check_interrupt_body, NULL) == FALSE) {
     *interrupted = 1;
     return 1; /* ask CaDiCaL to stop at its next safe point */
   }
@@ -497,6 +551,7 @@ SEXP zusat_add_clauses(SEXP xptr, SEXP clauses, SEXP aux) {
        R_existsVarInFrame(state, sym) == FALSE))
     Rf_error("auxiliary ranges must be an integer matrix for a solver's state");
   check_proof_owner(h);
+  interrupt_site();
 
   invalidate(h);
   enter(h);
@@ -553,6 +608,7 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions, SEXP constraint, SEXP limits) {
     }
   }
   check_proof_owner(h);
+  interrupt_site();
 
   invalidate(h);
   enter(h);

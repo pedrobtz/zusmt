@@ -81,6 +81,7 @@ static R_CallMethodDef const CallEntries[] = {
     {"zusat_limits_pending", (DL_FUNC) &zusat_limits_pending, 1},
     {"zusat_limits_take", (DL_FUNC) &zusat_limits_take, 1},
     {"zusat_usable", (DL_FUNC) &zusat_usable, 1},
+    {"zusat_arm_test_interrupt", (DL_FUNC) &zusat_arm_test_interrupt, 1},
     {NULL, NULL, 0}
 };
 

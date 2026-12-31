@@ -382,6 +382,34 @@ The enumeration's `constraint` and limits now go in the solve's own
 interrupt between the two can no longer leave the constraint pending for
 the caller's next solve.
 
+## Where a SAT interrupt lands, and how the tests land one
+
+Settled on 31 December 2026 by #80, in the release pull request.
+
+An interrupt reaches the SAT half at three kinds of site: between R
+evaluations, at the entry of `zusat_add_clauses()` and `zusat_solve()`,
+and at each poll of CaDiCaL's terminator in a solve or a simplify. The
+entries call `R_CheckUserInterrupt()` after their checks and before their
+first change, where no resource is held, so an interrupt already pending
+stops the call before anything is added rather than surfacing after it all
+is. That is the "none" side of #103 and the place an interrupt between an
+enumeration's model and its blocking clause lands (#104).
+
+The entry and terminator sites share a test hook,
+`zusat_arm_test_interrupt(n)`: the n-th site from the call fires as a user
+interrupt there would, an entry by signalling R's `interrupt` condition
+(through `signal_test_interrupt()`), a poll by making the terminator report
+one. It returns the number of sites passed since the previous call, so a
+test counts an operation's sites and then lands an interrupt at each in
+turn. `tests/testthat/test-sat-interrupt.R` does that for a batch, a
+cardinality encoding, an enumeration with and without a constraint, a solve
+and a simplify, and checks the terminal state each time. It replaced sweeps
+of `setTimeLimit()` values, which landed only where a build happened to
+check for an interrupt: on Windows none of 80 limits landed, and under the
+sanitizers a limit expiring inside a `.Call` landed in the test helper
+itself. The hook is a countdown in static storage that nothing arms outside
+the tests; a disarmed site costs an increment and a comparison.
+
 ## Corrupt and compressed DIMACS input
 
 Settled on 31 December 2026 by #100. The issue left the choice open, so this

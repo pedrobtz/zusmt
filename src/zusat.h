@@ -47,5 +47,6 @@ SEXP zusat_reserve(SEXP xptr, SEXP n);
 SEXP zusat_limits_pending(SEXP xptr);
 SEXP zusat_limits_take(SEXP xptr);
 SEXP zusat_usable(SEXP xptr);
+SEXP zusat_arm_test_interrupt(SEXP n);
 
 #endif /* ZUSAT_H */

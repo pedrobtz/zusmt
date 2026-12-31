@@ -307,6 +307,18 @@ sat_solve <- function(x, assumptions = integer(), ...) {
   UseMethod("sat_solve")
 }
 
+# Called from C by interrupt_site() in src/zusat.c when the test hook fires
+# there (#80): what a user interrupt does at that point, R's "interrupt"
+# condition and, if nothing handles it, a return to the top level. Nothing
+# arms the hook outside the tests.
+signal_test_interrupt <- function() {
+  signalCondition(structure(
+    class = c("interrupt", "condition"),
+    list(message = "interrupted by the SAT test hook", call = NULL)
+  ))
+  invokeRestart("abort")
+}
+
 # One solve, as its status. `constraint` and `limits` bind this solve only,
 # and go in its .Call so nothing is left pending if it is stopped (#104).
 solve_status <- function(x, assumptions, constraint = NULL, limits = NULL) {

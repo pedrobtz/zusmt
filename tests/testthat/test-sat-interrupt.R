@@ -1,9 +1,10 @@
-# An interrupt, or a setTimeLimit() error, lands between two R-level
-# evaluations. Before #103 a batch was an R loop of one .Call per clause, so
-# one landing in that loop left part of the batch added and no auxiliary
-# range recorded. These sweep a time limit across a large add, from before
-# the encoding is built to after the last clause, and assert the solver
-# holds all of the batch or none of it.
+# An interrupt lands between two R-level evaluations, at the entry of a
+# batch add or a solve, or at a poll of CaDiCaL's terminator. Before #103 a
+# batch was an R loop of one .Call per clause, so one landing in that loop
+# left part of the batch added and no auxiliary range recorded. These land
+# an interrupt at every site an operation passes, through the test hook in
+# src/zusat.c (#80; helper-sat-interrupt.R), and assert the terminal state at
+# each.
 
 test_that("an interrupted cardinality constraint is added whole or not at all (#103)", {
   n <- 600L
@@ -15,23 +16,24 @@ test_that("an interrupted cardinality constraint is added whole or not at all (#
   top <- sat_n_vars(reference)
   expect_gt(top, n)
 
-  elapsed <- fastest_elapsed(function() {
-    s <- sat_solver()
-    sat_reserve(s, n)
-    sat_at_most(s, seq_len(n), k, "sequential")
-  })
-  limits <- seq(0.002, 2 * elapsed, length.out = 20)
+  counted <- sat_solver()
+  sat_reserve(counted, n)
+  total <- count_sat_sites(sat_at_most(counted, seq_len(n), k, "sequential"))
+  expect_gt(total, 0L)
 
-  outcomes <- sweep_add(limits, function(limit) {
+  outcomes <- character()
+  for (site in sweep_sites(total)) {
     s <- sat_solver()
     sat_reserve(s, n)
-    stopped <- with_time_limit(
-      limit,
+    stopped <- !is.null(catch_sat_interrupt(
+      site,
       sat_at_most(s, seq_len(n), k, "sequential")
-    )
+    ))
+    expect_identical(stopped, site < total)
     clauses <- sat_n_clauses(s)
     ranges <- aux_ranges(s)
     if (clauses == 0) {
+      outcomes <- c(outcomes, "none")
       expect_equal(nrow(ranges), 0L)
       expect_equal(sat_n_vars(s), n)
       # nothing half-added constrains the retry
@@ -43,23 +45,20 @@ test_that("an interrupted cardinality constraint is added whole or not at all (#
         "unsat"
       )
     } else {
+      outcomes <- c(outcomes, "whole")
       expect_equal(clauses, full)
       expect_equal(ranges, matrix(c(n + 1L, top), ncol = 2L))
     }
     expect_true(stopped || clauses == full)
-    if (clauses == 0) "none" else "whole"
-  })
+  }
   # the sweep reached both sides of the add, and an interrupt before it
-  expect_true(
-    all(c("none", "whole") %in% outcomes),
-    info = paste(names(table(outcomes)), table(outcomes), collapse = ", ")
-  )
+  expect_true(all(c("none", "whole") %in% outcomes))
 })
 
 test_that("an interrupted sat_add() batch is added whole or not at all (#103)", {
   batch <- with_test_seed(103, {
     replicate(
-      20000L,
+      2000L,
       sample(400L, 3L) * sample(c(-1L, 1L), 3L, TRUE),
       simplify = FALSE
     )
@@ -68,41 +67,54 @@ test_that("an interrupted sat_add() batch is added whole or not at all (#103)", 
   sat_add(reference, batch)
   full <- sat_n_clauses(reference)
 
-  elapsed <- fastest_elapsed(function() sat_add(sat_solver(), batch))
-  limits <- seq(0.002, 2 * elapsed, length.out = 20)
+  counted <- sat_solver()
+  total <- count_sat_sites(sat_add(counted, batch))
+  expect_gt(total, 0L)
 
-  outcomes <- sweep_add(limits, function(limit) {
+  outcomes <- character()
+  for (site in sweep_sites(total)) {
     s <- sat_solver()
-    stopped <- with_time_limit(limit, sat_add(s, batch))
+    stopped <- !is.null(catch_sat_interrupt(site, sat_add(s, batch)))
+    expect_identical(stopped, site < total)
     clauses <- sat_n_clauses(s)
     expect_true(clauses %in% c(0, full))
     expect_true(stopped || clauses == full)
-    if (clauses == 0) "none" else "whole"
-  })
-  expect_true(
-    all(c("none", "whole") %in% outcomes),
-    info = paste(names(table(outcomes)), table(outcomes), collapse = ", ")
-  )
+    outcomes <- c(outcomes, if (clauses == 0) "none" else "whole")
+    # the solver takes the batch afterwards either way
+    if (clauses == 0) {
+      sat_add(s, batch)
+      expect_equal(sat_n_clauses(s), full)
+    }
+  }
+  expect_true(all(c("none", "whole") %in% outcomes))
 })
 
 test_that("an interrupted sat_solutions() keeps every model it blocked (#104)", {
   formula <- interrupt_formula()
   expected <- interrupt_formula_models(formula)
-  expect_gt(length(expected), 4000L)
-  vars <- seq_len(14L)
+  expect_gt(length(expected), 200L)
+  vars <- seq_len(11L)
 
-  elapsed <- fastest_elapsed(function() {
-    sat_solutions(sat_solver(formula), limit = Inf, vars = vars)
-  })
-  landed <- sweep_time_limits(elapsed, function(limit) {
+  # The solver is made outside the count, as in the sweep: making it from a
+  # formula is a batch add, with a site of its own.
+  counted <- sat_solver(formula)
+  total <- count_sat_sites(sat_solutions(counted, limit = Inf, vars = vars))
+  # a solve entry, a blocking add and at least one poll per model
+  expect_gt(total, 2L * length(expected))
+
+  # Each site costs two enumerations and their models as strings, so this
+  # sweep takes fewer sites than the others.
+  for (site in sweep_sites(total, most = 16L)) {
     s <- sat_solver(formula)
-    cnd <- catch_time_limit(
-      limit,
+    cnd <- catch_sat_interrupt(
+      site,
       sat_solutions(s, limit = Inf, vars = vars)
     )
-    if (is.null(cnd)) {
-      return(NULL)
+    if (site == total) {
+      expect_null(cnd)
+      next
     }
+    expect_s3_class(cnd, "zusmt_sat_interrupted")
     partial <- cnd$solutions
     expect_s3_class(partial, "zusmt_sat_solutions")
     expect_false(sat_complete(partial))
@@ -117,40 +129,68 @@ test_that("an interrupted sat_solutions() keeps every model it blocked (#104)", 
     again <- enumerated_models(rest)
     expect_lte(length(intersect(found, again)), 1L)
     expect_identical(sort(union(found, again)), expected)
-    TRUE
-  }, want = 1L)
-  expect_gt(length(landed), 0L)
+  }
 })
 
-test_that("an interrupt inside CaDiCaL's solve has class zusmt_sat_interrupted (#104)", {
-  # 10 into 9 takes several seconds, so the limit lands inside the solve
-  s <- sat_solver(pigeonhole(10, 9))
-  cnd <- catch_time_limit(0.3, sat_solve(s))
+test_that("an interrupt inside CaDiCaL's solve has class zusmt_sat_interrupted (#104, #80)", {
+  # Site 0 is the solve's entry, so site 1 is the terminator's first poll.
+  s <- sat_solver(pigeonhole(6, 5))
+  counted <- sat_solver(pigeonhole(6, 5))
+  expect_gt(count_sat_sites(sat_solve(counted)), 1L)
+  cnd <- catch_sat_interrupt(1L, sat_solve(s))
   expect_s3_class(cnd, "zusmt_sat_interrupted")
   expect_s3_class(cnd, "zusmt_error")
+  expect_match(conditionMessage(cnd), "solve interrupted")
   expect_true(.Call(zusat_usable, s))
+  # the solver stopped cleanly, and a later solve decides (#80)
+  expect_identical(sat_status(sat_solve(s)), "unsat")
 
   # inside an enumeration, the same class, carrying no models
-  cnd <- catch_time_limit(0.3, sat_solutions(s))
+  s <- sat_solver(pigeonhole(6, 5))
+  cnd <- catch_sat_interrupt(1L, sat_solutions(s))
   expect_s3_class(cnd, "zusmt_sat_interrupted")
   expect_equal(sat_n_solutions(cnd$solutions), 0L)
   expect_false(sat_complete(cnd$solutions))
+  expect_identical(sat_status(sat_solve(s)), "unsat")
+})
+
+test_that("an interrupt inside CaDiCaL's simplify leaves a solver that decides (#80)", {
+  # Inprocessing polls the terminator; simplify has no entry site.
+  counted <- sat_solver(pigeonhole(6, 5))
+  polls <- count_sat_sites(sat_simplify(counted))
+  expect_gt(polls, 0L)
+  for (site in sweep_sites(polls, most = 5L)) {
+    s <- sat_solver(pigeonhole(6, 5))
+    cnd <- catch_sat_interrupt(site, sat_simplify(s))
+    if (site == polls) {
+      expect_null(cnd)
+    } else {
+      expect_s3_class(cnd, "zusmt_sat_interrupted")
+      expect_match(conditionMessage(cnd), "simplify interrupted")
+    }
+    expect_true(.Call(zusat_usable, s))
+    expect_identical(sat_status(sat_solve(s)), "unsat")
+  }
 })
 
 test_that("an interrupted enumeration leaves no constraint pending (#104)", {
   formula <- interrupt_formula()
-  vars <- seq_len(14L)
-  elapsed <- fastest_elapsed(function() {
-    sat_solutions(sat_solver(formula), limit = Inf, vars = vars, constraint = 1)
-  })
-  pending <- unlist(sweep_time_limits(elapsed, function(limit) {
+  vars <- seq_len(11L)
+  counted <- sat_solver(formula)
+  total <- count_sat_sites(
+    sat_solutions(counted, limit = Inf, vars = vars, constraint = 1)
+  )
+  sites <- sweep_sites(total)
+  pending <- logical()
+  for (site in sites[sites < total]) {
     s <- sat_solver(formula)
-    cnd <- catch_time_limit(
-      limit,
+    cnd <- catch_sat_interrupt(
+      site,
       sat_solutions(s, limit = Inf, vars = vars, constraint = 1)
     )
-    if (is.null(cnd)) NULL else .Call(zusat_constraint_pending, s)
-  }))
+    expect_s3_class(cnd, "zusmt_sat_interrupted")
+    pending <- c(pending, .Call(zusat_constraint_pending, s))
+  }
   expect_gt(length(pending), 0L)
   expect_false(any(pending))
 })
