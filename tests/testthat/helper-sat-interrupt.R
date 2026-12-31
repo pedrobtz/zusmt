@@ -27,6 +27,31 @@ with_time_limit <- function(seconds, code) {
   !is.null(catch_time_limit(seconds, code))
 }
 
+# The results of a sweep of time limits across an enumeration: `run(limit)`
+# returns NULL when its limit did not land, and anything else when it did.
+# A time limit is checked only where R checks for an interrupt, and the
+# byte-compiled loop of an installed package reaches such points far less
+# often than load_all()'s interpreted one: across a 9 ms enumeration, one
+# limit in eight landed, and under R CMD check sometimes none did. So the
+# sweep repeats at shifted limits until `want` have landed or `rounds`
+# sweeps have run; the caller asserts on how many did.
+sweep_time_limits <- function(elapsed, run, want = 3L, rounds = 10L) {
+  landed <- list()
+  for (round in seq_len(rounds)) {
+    shift <- (round - 1) / rounds * 0.1
+    for (limit in (seq(0.1, 0.9, length.out = 8) + shift) * elapsed) {
+      result <- run(limit)
+      if (!is.null(result)) {
+        landed[[length(landed) + 1L]] <- result
+      }
+    }
+    if (length(landed) >= want) {
+      break
+    }
+  }
+  landed
+}
+
 # A formula over 11 variables with a few hundred models, and the models by
 # brute force, as enumerated_models() writes them.
 interrupt_formula <- function() {

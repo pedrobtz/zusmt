@@ -91,19 +91,15 @@ test_that("an interrupted sat_solutions() keeps every model it blocked (#104)", 
   elapsed <- fastest_elapsed(function() {
     sat_solutions(sat_solver(formula), limit = Inf, vars = vars)
   })
-  limits <- seq(0.1, 0.9, length.out = 8) * elapsed
-
-  stopped <- 0L
-  for (limit in limits) {
+  landed <- sweep_time_limits(elapsed, function(limit) {
     s <- sat_solver(formula)
     cnd <- catch_time_limit(
       limit,
       sat_solutions(s, limit = Inf, vars = vars)
     )
     if (is.null(cnd)) {
-      next
+      return(NULL)
     }
-    stopped <- stopped + 1L
     partial <- cnd$solutions
     expect_s3_class(partial, "zusmt_sat_solutions")
     expect_false(sat_complete(partial))
@@ -118,8 +114,9 @@ test_that("an interrupted sat_solutions() keeps every model it blocked (#104)", 
     again <- enumerated_models(rest)
     expect_lte(length(intersect(found, again)), 1L)
     expect_identical(sort(union(found, again)), expected)
-  }
-  expect_gt(stopped, 0L)
+    TRUE
+  })
+  expect_gt(length(landed), 0L)
 })
 
 test_that("an interrupt inside CaDiCaL's solve has class zusmt_sat_interrupted (#104)", {
@@ -143,17 +140,14 @@ test_that("an interrupted enumeration leaves no constraint pending (#104)", {
   elapsed <- fastest_elapsed(function() {
     sat_solutions(sat_solver(formula), limit = Inf, vars = vars, constraint = 1)
   })
-  pending <- logical()
-  for (limit in seq(0.1, 0.9, length.out = 8) * elapsed) {
+  pending <- unlist(sweep_time_limits(elapsed, function(limit) {
     s <- sat_solver(formula)
     cnd <- catch_time_limit(
       limit,
       sat_solutions(s, limit = Inf, vars = vars, constraint = 1)
     )
-    if (!is.null(cnd)) {
-      pending <- c(pending, .Call(zusat_constraint_pending, s))
-    }
-  }
+    if (is.null(cnd)) NULL else .Call(zusat_constraint_pending, s)
+  }))
   expect_gt(length(pending), 0L)
   expect_false(any(pending))
 })
