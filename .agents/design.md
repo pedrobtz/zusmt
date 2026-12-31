@@ -120,6 +120,15 @@ reaches a limit ends the enumeration with `stopped = "unknown"` and
 `complete = FALSE`, as an `"unknown"` does already. The limits are consumed
 by the enumeration, so the next `sat_solve()` is unbounded.
 
+That holds when no solve runs too (#105, 31 December 2026). With
+`limit = 0`, or an interrupt before the first solve, the limits used to stay
+pending, in the handle and in CaDiCaL, and bounded the caller's next solve.
+`sat_solutions()` now takes them off the solver before its first solve
+(`zusat_limits_take()`, which resets CaDiCaL's limits to the values its own
+`reset_limits()` uses) and hands them to each solve itself. Documenting the
+exception instead was the other option the issue offered; consuming them
+keeps the one rule the help page and this section state.
+
 Per solve, because the documentation says limits last one solve and
 CaDiCaL's limits are themselves per solve. A total budget would need zusmt
 to charge each solve's work against it, and a limit would then mean one

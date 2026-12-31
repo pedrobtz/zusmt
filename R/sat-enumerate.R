@@ -32,7 +32,8 @@
 #'   one is pending is an error.
 #'
 #'   Limits set with [sat_limit()] before the call bound each solve of the
-#'   enumeration, each with the full budget, and are not retained afterwards.
+#'   enumeration, each with the full budget, and are not retained afterwards,
+#'   even when no solve runs (`limit = 0`).
 #'   A solve that reaches one ends the enumeration as incomplete.
 #' @param ... Passed to methods.
 #' @return A [zusmt_sat_solutions] object: a data frame with one row per variable
@@ -103,7 +104,7 @@ sat_solutions.default <- function(
 #' rest <- sat_solutions(s, limit = Inf)
 #' ```
 #'
-#' The `constraint` is not left pending on the solver.
+#' Neither the `constraint` nor a [sat_limit()] is left pending on the solver.
 #' @export
 sat_solutions.zusmt_sat_solver <- function(
   x,
@@ -143,8 +144,10 @@ sat_solutions.zusmt_sat_solver <- function(
 
   # CaDiCaL resets limits after every solve, so a sat_limit() set before the
   # enumeration bounded its first solve and not the rest (#63). Each solve
-  # gets the limits that were pending when the enumeration began.
-  limits <- .Call(zusat_limits_pending, x)
+  # gets the limits that were pending when the enumeration began. They are
+  # taken off the solver here, so they are consumed even if nothing solves:
+  # with limit = 0, or an interrupt before the first solve (#105).
+  limits <- .Call(zusat_limits_take, x)
 
   found <- list()
   this_vars <- integer()

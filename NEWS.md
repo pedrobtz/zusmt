@@ -71,6 +71,10 @@
   `zusmt_sat_interrupted`, as does one inside `sat_solve()` or
   `sat_simplify()`. A `constraint` given to the enumeration is no longer
   left pending on the solver by an interrupt.
+* `sat_solutions(limit = 0)` now consumes the limits set with `sat_limit()`,
+  as every other enumeration does (#105). Nothing solved, so they stayed
+  pending and bounded the next `sat_solve()`, which could then report
+  `"unknown"` for a formula it would have decided.
 * Deep input no longer crashes R by overflowing the C stack (#93). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small, and
   past that `smt_assert()`, `smt_unsat_core()` and the other `smt_*()`

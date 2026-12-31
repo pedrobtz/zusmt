@@ -768,6 +768,27 @@ SEXP zusat_limits_pending(SEXP xptr) {
   return out;
 }
 
+/* The pending limits, as zusat_limits_pending() gives them, taken off the
+   solver: the handle forgets them and CaDiCaL's are reset to the values
+   its own reset_limits() uses after a solve. sat_solutions() takes them
+   before its first solve and passes them to each, so they are consumed
+   even when no solve runs, with `limit = 0` or an interrupt before the
+   first (#105). */
+SEXP zusat_limits_take(SEXP xptr) {
+  zusat_handle *h = handle_from(xptr);
+  SEXP out = PROTECT(zusat_limits_pending(xptr));
+  if (h->limits_set) {
+    static const int unlimited[6] = {-1, -1, 0, 0, -1, 0};
+    enter(h);
+    for (int i = 0; i < 6; i++)
+      ccadical_limit(h->solver, limit_names[i], unlimited[i]);
+    leave(h);
+    h->limits_set = 0;
+  }
+  UNPROTECT(1);
+  return out;
+}
+
 SEXP zusat_constrain(SEXP xptr, SEXP lits) {
   zusat_handle *h = handle_from(xptr);
   if (TYPEOF(lits) != INTSXP)

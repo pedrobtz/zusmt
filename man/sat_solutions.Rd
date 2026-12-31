@@ -53,7 +53,8 @@ is not retained afterwards. A constraint already set on the solver with
 one is pending is an error.
 
 Limits set with \code{\link[=sat_limit]{sat_limit()}} before the call bound each solve of the
-enumeration, each with the full budget, and are not retained afterwards.
+enumeration, each with the full budget, and are not retained afterwards,
+even when no solve runs (\code{limit = 0}).
 A solve that reaches one ends the enumeration as incomplete.}
 
 \item{...}{Passed to methods.}
@@ -108,7 +109,7 @@ yet, so enumerating again from the solver finds the rest:
 rest <- sat_solutions(s, limit = Inf)
 }\if{html}{\out{</div>}}
 
-The \code{constraint} is not left pending on the solver.
+Neither the \code{constraint} nor a \code{\link[=sat_limit]{sat_limit()}} is left pending on the solver.
 }
 
 \examples{
