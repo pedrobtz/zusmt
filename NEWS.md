@@ -62,8 +62,10 @@
   work in a child as before.
 * The shared object no longer links `popen` and `pclose` (#107). CaDiCaL's
   reader for compressed files called them, and the rule meant to compile
-  them out had matched nothing since the CaDiCaL 3.1.1 bump. The package
-  never reads a file through CaDiCaL, so nothing a user can call changes.
+  them out had matched nothing since the CaDiCaL 3.1.1 bump; on macOS
+  OpenSMT also ran `ps` through them to report memory. The package never
+  reads a file through CaDiCaL and R does not ask for that figure, so
+  nothing a user can call changes.
   Every rewrite of the bundled CaDiCaL now fails the re-vendor if it matches
   nothing, and a test checks the built object for process-spawning symbols.
   The rewritten files also keep their final newline (#108).

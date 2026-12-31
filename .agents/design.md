@@ -144,3 +144,11 @@ because a rule that matches can still leave a call behind through a header.
 The include the script prepends to a patched file is written with `cat`, not
 command substitution, which had stripped each file's final newline; that
 also removes the `citten.c` rule, which only repaired the damage.
+
+The object's `popen` and `pclose` on macOS were OpenSMT's, not CaDiCaL's
+alone: `common/SystemQueries.h` runs `ps` through `popen()` in `memUsed()` on
+macOS and FreeBSD, for the "Memory used" lines of proof transformation at
+verbosity 2. Linux reads `/proc` and Windows has a stub returning 0. Section 6
+of `tools/patches/opensmt.sh` deletes that branch, so those platforms take the
+stub, and the script's closing guard fails on a `popen` or `fork` call in the
+tree. Only a debugging figure changes, on a code path no R function turns on.

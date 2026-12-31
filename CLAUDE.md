@@ -263,7 +263,8 @@ did (`#include <tuple>` in `vivify.cpp`, and the `Flags` bits valgrind reported,
 guard asserts the end state: no bare `printf`, `abort`, `exit` or write to a std stream, and no
 `popen`, `pclose`, `fork`, `exec*` or `system` call. Prepending the include keeps each file's final
 newline; the vendored files end as upstream's do. `tests/testthat/test-abi.R` checks the built shared
-object for undefined `popen`, `pclose`, `system`, `fork` and `exec*` symbols. It is not "vendored
+object for undefined `popen`, `pclose`, `system`, `fork` and `exec*` symbols (OpenSMT's macOS
+`memUsed()` called `popen` too; rule 6 of `opensmt.sh` drops it). It is not "vendored
 unmodified", and `inst/COPYRIGHTS` says so. A second run on a clean checkout must leave `git status`
 clean.
 
