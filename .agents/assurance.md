@@ -88,6 +88,7 @@ knows the answer:
 | SMT: logic name in | `smt_logics()` is set-equal to the probe list, and QF_BV is refused | tests/testthat/test-logics.R, test-api.R |
 | SAT: DIMACS read, `read_dimacs()` | conformance corpus: 50 upstream CaDiCaL instances with upstream-declared answers (`inst/extdata/cadical/expected.tsv`), read and solved; hand cases (SATLIB trailer, a clause spanning lines) | tests/testthat/test-sat-corpus.R, test-sat-dimacs.R, test-sat-soundness.R |
 | SAT: DIMACS read, `read_dimacs()` | the corpus test fails, rather than skips, when the corpus is missing | gap #73 |
+| SAT: DIMACS read, `read_dimacs()`, corrupt input | each refused by class: a NUL in a clause and in a comment, against the same bytes without it; gzip, bzip2, xz and zstd cut at half, 4 bytes short and 1 byte short; a flipped bit; a second gzip or bzip2 stream, or bytes after one; and the intact compressed files read equal to their plain twin | tests/testthat/test-sat-dimacs.R |
 | SAT: DIMACS write, `write_dimacs()` | round trip through the package's own reader | tests/testthat/test-sat-dimacs.R |
 | SAT: DIMACS write, `write_dimacs()` | the cadical binary or drat-trim parses every written corpus file | gap #74 |
 | SAT: status out | upstream-declared answers on 50 instances, and pigeonhole | tests/testthat/test-sat-corpus.R, test-sat-solver.R |

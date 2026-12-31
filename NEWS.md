@@ -60,6 +60,14 @@
   `sat_constrain()`, `sat_reserve()`, `sat_conclude()` and
   `sat_close_proof()` refuse with an error. Solvers that are not tracing
   work in a child as before.
+* `read_dimacs()` no longer reads a corrupt file as a different formula
+  (#100). A NUL byte ended its line, so `1 <NUL> 0` lost its `0` and joined
+  the next clause, and a truncated gzip file read as the clauses before the
+  cut. A NUL byte is now an error, and a file compressed with gzip, bzip2, xz
+  or zstd must decode completely, with nothing after its first gzip or
+  bzip2 stream. Every `read_dimacs()` error now has class
+  `zusmt_dimacs_error`, under `zusmt_error`, with a more specific class
+  first.
 
 # zusmt 0.1.0
 

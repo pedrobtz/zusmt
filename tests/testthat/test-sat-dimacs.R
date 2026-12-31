@@ -97,3 +97,110 @@ test_that("a formula read from disk solves the same as one built in memory", {
     sat_status(sat_solve(read_dimacs(path)))
   )
 })
+
+test_that("a NUL byte is refused, not read as the end of a line", {
+  # readLines() ended the line at the NUL, so "1 <NUL> 0" lost its 0 and the
+  # file read as the one clause (1 -1): satisfiable, where the same bytes
+  # without the NUL are unsat.
+  in_clause <- c(charToRaw("p cnf 1 2\n1 "), as.raw(0), charToRaw(" 0\n-1 0\n"))
+  expect_error(
+    read_dimacs(write_bytes_to_temp(in_clause)),
+    "NUL byte at byte 13",
+    class = "zusmt_dimacs_nul"
+  )
+
+  in_comment <- c(charToRaw("c a"), as.raw(0), charToRaw("b\np cnf 1 1\n1 0\n"))
+  expect_error(
+    read_dimacs(write_bytes_to_temp(in_comment)),
+    class = "zusmt_dimacs_nul"
+  )
+
+  # The control: the same bytes without the NUL read, and are unsat.
+  clean <- in_clause[in_clause != as.raw(0)]
+  expect_equal(read_dimacs(write_bytes_to_temp(clean)), list(1L, -1L))
+})
+
+test_that("an intact compressed file reads as its plain twin", {
+  text <- chain_cnf(2000L)
+  plain <- read_dimacs(write_bytes_to_temp(charToRaw(text)))
+  expect_length(plain, 2000L)
+
+  for (type in dimacs_compressions()) {
+    expect_identical(read_dimacs(compress_to_temp(text, type)), plain, info = type)
+  }
+})
+
+test_that("a truncated compressed stream is refused, not read in part", {
+  # Cut to half its bytes, a gzipped 5,000-clause file read with no error as
+  # 2,323 clauses, the last of them cut from "2323 -2324" to "2323 -2".
+  text <- chain_cnf(5000L)
+
+  for (type in dimacs_compressions()) {
+    bytes <- file_bytes(compress_to_temp(text, type))
+    n <- length(bytes)
+    # Half way, inside the last few bytes (gzip's length and CRC, xz's
+    # footer), and the last byte alone.
+    for (keep in unique(c(n %/% 2L, n - 4L, n - 1L))) {
+      path <- write_bytes_to_temp(bytes[seq_len(keep)])
+      expect_error(
+        read_dimacs(path),
+        "is not a complete",
+        class = "zusmt_dimacs_corrupt",
+        info = sprintf("%s cut to %d of %d bytes", type, keep, n)
+      )
+    }
+  }
+})
+
+test_that("a corrupted compressed stream is refused", {
+  text <- chain_cnf(2000L)
+
+  for (type in setdiff(dimacs_compressions(), "zstd")) {
+    bytes <- file_bytes(compress_to_temp(text, type))
+    at <- length(bytes) %/% 2L
+    bytes[at] <- xor(bytes[at], as.raw(0x10))
+    expect_error(
+      read_dimacs(write_bytes_to_temp(bytes)),
+      class = "zusmt_dimacs_corrupt",
+      info = type
+    )
+  }
+})
+
+test_that("bytes after a gzip or bzip2 stream are refused, not dropped", {
+  # memDecompress() stops at the end of the first gzip member or bzip2
+  # stream; what follows would be lost without a word.
+  one <- chain_cnf(200L)
+  for (type in c("gzip", "bzip2")) {
+    bytes <- file_bytes(compress_to_temp(one, type))
+
+    concatenated <- write_bytes_to_temp(c(bytes, bytes))
+    expect_error(
+      read_dimacs(concatenated),
+      class = "zusmt_dimacs_corrupt",
+      info = paste(type, "twice")
+    )
+
+    trailing <- write_bytes_to_temp(c(bytes, charToRaw("1 2 0\n")))
+    expect_error(
+      read_dimacs(trailing),
+      class = "zusmt_dimacs_corrupt",
+      info = paste(type, "and trailing text")
+    )
+  }
+})
+
+test_that("every read_dimacs() error is a zusmt_dimacs_error", {
+  bad_token <- write_lines_to_temp("p cnf 2 1", "1 banana 0")
+  expect_error(read_dimacs(bad_token), class = "zusmt_dimacs_bad_token")
+
+  too_big <- write_lines_to_temp(sprintf("1 %d 0", max_var() + 1L))
+  expect_error(read_dimacs(too_big), class = "zusmt_dimacs_literal_range")
+
+  expect_error(read_dimacs(tempfile()), class = "zusmt_dimacs_missing")
+
+  for (path in list(bad_token, too_big, tempfile())) {
+    expect_error(read_dimacs(path), class = "zusmt_dimacs_error")
+    expect_error(read_dimacs(path), class = "zusmt_error")
+  }
+})

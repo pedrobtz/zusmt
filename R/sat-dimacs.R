@@ -14,7 +14,21 @@
 #'   this the `0` that follows it would be read as an empty clause and turn
 #'   every SATLIB instance unsatisfiable.
 #'
-#' @param path Path to a `.cnf` file.
+#' It is strict about what can only be corruption. A file compressed with
+#' gzip, bzip2, xz or zstd (zstd from R 4.5) is decompressed, and must decode
+#' completely: a truncated or damaged stream is an error, not the clauses
+#' before the damage. So is a gzip or bzip2 file with anything after its first
+#' stream, such as a second one appended to it (decompress those first). A NUL
+#' byte anywhere is an error too.
+#'
+#' Every error `read_dimacs()` raises has class `zusmt_dimacs_error`, under
+#' `zusmt_error`, and one of `zusmt_dimacs_missing` (no such file),
+#' `zusmt_dimacs_corrupt` (a compressed stream that does not decode),
+#' `zusmt_dimacs_nul`, `zusmt_dimacs_bad_token` (anything but a decimal
+#' integer outside comments) or `zusmt_dimacs_literal_range` (a literal beyond
+#' the maximum variable index).
+#'
+#' @param path Path to a `.cnf` file, which may be compressed.
 #' @return A list of integer vectors, one per clause, suitable for
 #'   [sat_solve()] or [sat_solver()].
 #' @seealso [write_dimacs()]
@@ -27,9 +41,23 @@
 read_dimacs <- function(path) {
   check_path(path)
   if (!file.exists(path)) {
-    stop(sprintf("no such file: %s", path), call. = FALSE)
+    dimacs_error("zusmt_dimacs_missing", sprintf("no such file: %s", path))
   }
-  lines <- readLines(path, warn = FALSE)
+  bytes <- dimacs_bytes(path)
+  # readLines() ended a line at a NUL and hid the warning, so "1 <NUL> 0" lost
+  # its 0 and joined the next clause. No DIMACS text contains one.
+  nul <- match(as.raw(0L), bytes)
+  if (!is.na(nul)) {
+    dimacs_error(
+      "zusmt_dimacs_nul",
+      sprintf(
+        "%s is not a DIMACS file: it has a NUL byte at byte %s",
+        basename(path),
+        format(nul, scientific = FALSE)
+      )
+    )
+  }
+  lines <- strsplit(rawToChar(bytes), "\r\n|\r|\n")[[1]]
 
   # SATLIB instances end with a "%" line followed by a stray 0; everything
   # from there on is trailer, not formula.
@@ -59,13 +87,13 @@ read_dimacs <- function(path) {
   numeral <- grepl("^[-+]?[0-9]+$", tokens)
   if (!all(numeral)) {
     bad <- tokens[!numeral][1]
-    stop(
+    dimacs_error(
+      "zusmt_dimacs_bad_token",
       sprintf(
         "%s is not a DIMACS file: unexpected token '%s'",
         basename(path),
         bad
-      ),
-      call. = FALSE
+      )
     )
   }
   values <- as.numeric(tokens)
@@ -75,14 +103,14 @@ read_dimacs <- function(path) {
   # of which file or token caused it.
   if (any(!is.finite(values)) || any(abs(values) > max_var())) {
     bad <- values[!is.finite(values) | abs(values) > max_var()][1]
-    stop(
+    dimacs_error(
+      "zusmt_dimacs_literal_range",
       sprintf(
         "%s contains literal %s, beyond the maximum variable index %d",
         basename(path),
         format(bad, scientific = FALSE),
         max_var()
-      ),
-      call. = FALSE
+      )
     )
   }
   values <- as.integer(values)
@@ -104,6 +132,110 @@ read_dimacs <- function(path) {
 
   # Drop the names Map() attaches, so the result is a plain list.
   unname(clauses)
+}
+
+# The file's bytes, decompressed when they begin with a compression format's
+# magic number, as file() would decompress them for readLines(). Unlike
+# readLines(), a stream that does not decode completely is an error: a
+# truncated gzip simply ended there, and the clauses before the cut read as
+# the whole formula.
+dimacs_bytes <- function(path) {
+  bytes <- read_all_bytes(file(path, "rb"))
+  type <- compression_of(bytes)
+  if (is.na(type)) {
+    return(bytes)
+  }
+
+  corrupt <- function(why) {
+    dimacs_error(
+      "zusmt_dimacs_corrupt",
+      sprintf("%s is not a complete %s stream: %s", basename(path), type, why)
+    )
+  }
+  # Each reader catches what the other misses. memDecompress() checks gzip's
+  # and bzip2's lengths and CRCs, and zstd's frames, but returns a truncated
+  # xz stream in part, with no error. The xz connection warns on truncation.
+  decode <- function(expr) {
+    tryCatch(
+      expr,
+      error = function(e) corrupt(conditionMessage(e)),
+      warning = function(w) corrupt(conditionMessage(w))
+    )
+  }
+  out <- decode(
+    if (type == "xz") {
+      read_all_bytes(xzfile(path, "rb"))
+    } else {
+      memDecompress(bytes, type)
+    }
+  )
+
+  if (type %in% c("gzip", "bzip2")) {
+    # memDecompress() decodes only the first gzip member or bzip2 stream and
+    # ignores what follows, so a second one appended to the file would be
+    # dropped without a word. The connections read every member but check
+    # none of them, so the two must agree.
+    streamed <- decode(
+      read_all_bytes(
+        if (type == "gzip") gzfile(path, "rb") else bzfile(path, "rb")
+      )
+    )
+    # A gzip file ends with the size of what it holds, modulo 2^32. Bytes
+    # after the member, which both readers skip, break that.
+    trailer <- utils::tail(bytes, 4L)
+    isize <- sum(as.integer(trailer) * 256^(0:3))
+    if (
+      !identical(streamed, out) ||
+        (type == "gzip" && isize != length(out) %% 2^32)
+    ) {
+      corrupt("it has more after its first stream; decompress it first")
+    }
+  }
+  out
+}
+
+compression_of <- function(bytes) {
+  starts <- function(magic) {
+    length(bytes) >= length(magic) &&
+      identical(bytes[seq_along(magic)], as.raw(magic))
+  }
+  if (starts(c(0x1f, 0x8b))) {
+    "gzip"
+  } else if (starts(c(0x42, 0x5a, 0x68))) {
+    "bzip2"
+  } else if (starts(c(0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00))) {
+    "xz"
+  } else if (
+    starts(c(0x28, 0xb5, 0x2f, 0xfd)) &&
+      "zstd" %in% eval(formals(memDecompress)$type)
+  ) {
+    # Before R 4.5, file() did not decompress zstd either, and the bytes are
+    # refused as tokens.
+    "zstd"
+  } else {
+    NA_character_
+  }
+}
+
+read_all_bytes <- function(con) {
+  on.exit(close(con))
+  chunks <- list()
+  repeat {
+    chunk <- readBin(con, "raw", 1048576L)
+    if (!length(chunk)) {
+      break
+    }
+    chunks[[length(chunks) + 1L]] <- chunk
+  }
+  do.call(c, c(list(raw()), chunks))
+}
+
+dimacs_error <- function(class, message) {
+  stop(errorCondition(
+    message,
+    class = c(class, "zusmt_dimacs_error", "zusmt_error"),
+    call = NULL
+  ))
 }
 
 #' Write a formula to a DIMACS CNF file

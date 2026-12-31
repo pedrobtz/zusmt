@@ -118,3 +118,34 @@ to charge each solve's work against it, and a limit would then mean one
 thing to `sat_solve()` and another to `sat_solutions()`. Refusing a limit
 before an enumeration, as a pending constraint is refused, would break code
 that sets one today.
+
+## Corrupt and compressed DIMACS input
+
+Settled on 31 December 2026 by #100. The issue left the choice open, so this
+one is the implementer's call.
+
+`read_dimacs()` reads the file as bytes. It refuses a NUL byte anywhere,
+comments included, because no DIMACS text has one and `readLines()` used to
+end a line at it.
+
+Compressed files stay readable. `file()` decompressed gzip, bzip2, xz and
+zstd without the documentation saying so, and benchmark sets ship `.cnf.xz`,
+so refusing them would break working code. What changes is that the stream
+must decode completely. R has no one reader that checks every format, so each
+format uses the one that does: `memDecompress()` for gzip, bzip2 and zstd,
+whose truncation and CRC errors it reports, and the `xzfile()` connection for
+xz, which warns where `memDecompress()` returns a truncated stream in part. A
+warning while decoding is an error.
+
+A gzip or bzip2 file with anything after its first stream is refused. That
+covers concatenated members (`cat a.gz b.gz`, pbzip2's output) as well as
+trailing garbage: `memDecompress()` ignores what follows the first stream, and
+the connections that read every member check none of them, so the later
+members cannot be verified. The check compares the two readers' output and,
+for gzip, the trailer's length. Users decompress such files first.
+
+The leniency the documentation promises is unchanged. A header that disagrees
+with the body and a final clause without its `0` are still read, because
+files in the wild do both. So a plain-text file cut short mid-clause still
+reads as the clauses before the cut. Only a compressed stream carries the
+checksum that tells a cut from an author's choice.
