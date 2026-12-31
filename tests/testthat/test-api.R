@@ -136,10 +136,11 @@ test_that("the model reader survives a collection at every allocation", {
   smt_assert(s, paste(decls, asserts))
   expect_identical(smt_check(s), "sat")
 
-  gctorture2(1)
-  on.exit(gctorture2(0), add = TRUE)
-  m <- smt_model(s)
-  gctorture2(0)
+  # Restores the step it found, not 0: the gctorture job runs the whole
+  # suite at step 100, and resetting it here left every later file untortured
+  # (#109).
+  old <- gctorture2(1)
+  m <- tryCatch(smt_model(s), finally = gctorture2(old))
 
   expect_identical(names(m), paste0("v", 1:60))
   expect_equal(unname(vapply(m, as.numeric, numeric(1))), as.numeric(1:60))

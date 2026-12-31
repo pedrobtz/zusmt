@@ -46,7 +46,7 @@ to r-actions.
 | sanitizers | done | native-checks.yml (UBSan clang on every pull request; UBSan gcc and gcc-asan on the schedule and a dispatch, CLAUDE.md) |
 | valgrind | done | native-checks.yml (three minutes of tests on a pull request; the whole suite on the schedule and a dispatch) |
 | rchk | done | native-checks.yml |
-| gctorture | done | native-checks.yml (quick step on a pull request; step 100 on the schedule and a dispatch) |
+| gctorture | done | native-checks.yml (quick step on a pull request; step 100 on the schedule and a dispatch); test-api.R's step-1 test restores the step it found, so step 100 reaches every later file (#109) |
 | analyzers | gap #56 | |
 | alloc-failure | gap #57 | |
 | mutation | gap #58 | |
