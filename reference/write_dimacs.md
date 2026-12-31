@@ -1,6 +1,7 @@
 # Write a formula to a DIMACS CNF file
 
-Write a formula to a DIMACS CNF file
+The file is the same bytes in every locale and on every platform:
+comments are written in UTF-8, and lines end in a line feed.
 
 ## Usage
 

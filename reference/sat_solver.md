@@ -29,6 +29,10 @@ An object of class `zusmt_sat_solver`.
 ## Details
 
 The underlying solver is released when the handle is garbage collected.
+A solver lives in the session that created it: one saved with
+[`saveRDS()`](https://rdrr.io/r/base/readRDS.html) or
+[`save()`](https://rdrr.io/r/base/save.html) comes back without its
+solver, and every call on it is an error.
 
 ## See also
 

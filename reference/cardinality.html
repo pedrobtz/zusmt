@@ -11,7 +11,7 @@ as clauses and add them to the solver."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zusmt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -132,7 +132,7 @@ declare your whole variable range up front with <code><a href="sat_reserve.html"
 <span><span class="fu"><a href="../reference/cardinality.html">sat_exactly</a></span><span class="op">(</span><span class="va">s</span>, <span class="fl">13</span><span class="op">:</span><span class="fl">24</span>, <span class="fl">1</span><span class="op">)</span></span></code></pre><p></p></div>
 <p>A constraint is added whole or not at all: if it cannot be encoded, for
 instance because its auxiliaries would pass the maximum variable index,
-nothing is added.</p>
+or the call is interrupted, nothing is added.</p>
     </div>
     <div class="section level2">
     <h2 id="choosing-an-encoding">Choosing an encoding<a class="anchor" aria-label="anchor" href="#choosing-an-encoding"></a></h2>

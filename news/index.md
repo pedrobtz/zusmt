@@ -1,28 +1,78 @@
 # Changelog
 
-## zusmt 0.1.0.9000
+## zusmt 0.2.0
 
-### Boolean satisfiability (from zusat)
+zusmt now solves Boolean satisfiability problems as well as SMT ones:
+the `zusat` package has joined it. `zusat` users install zusmt instead;
+the changes below that concern the `sat_*` functions are relative to
+`zusat` 0.1.0.
 
-- zusmt now also solves Boolean satisfiability problems, with a bundled
-  copy of the CaDiCaL solver: the `sat_*` functions,
-  [`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md)
-  and
-  [`write_dimacs()`](https://pedrobtz.github.io/zusmt/reference/write_dimacs.md)
-  of `zusat` 0.1.0, unchanged. `zusat` users install zusmt instead. The
-  two APIs are separate: a SAT solver handle is refused by the `smt_*`
-  functions and an SMT one by the `sat_*` functions.
-- The bundled CaDiCaL is now 3.1.1 (from 3.0.1;
-  [\#54](https://github.com/pedrobtz/zusmt/issues/54)). Upstream’s own
-  fixes replace two of the local patches.
+### Breaking changes
+
 - The SAT classes are renamed for their new home: `zusat_solver`,
   `zusat_solution` and `zusat_solutions` are now `zusmt_sat_solver`,
   `zusmt_sat_solution` and `zusmt_sat_solutions`, with their methods and
   help topics. Code that tested `inherits(x, "zusat_solution")` needs
-  the new name; the functions themselves are unchanged. A SAT solver is
-  not a `zusmt_solver`, so
-  [`smt_check()`](https://pedrobtz.github.io/zusmt/reference/smt_check.md)
-  and the other `smt_*` functions refuse it.
+  the new name; the functions themselves are unchanged.
+- [`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md)
+  refuses input it used to misread
+  ([\#100](https://github.com/pedrobtz/zusmt/issues/100)). A NUL byte
+  ended its line, so `1 <NUL> 0` lost its `0` and joined the next
+  clause, and a truncated gzip file read as the clauses before the cut.
+  A NUL byte is now an error, a file compressed with gzip, bzip2, xz or
+  zstd must decode completely, and a second gzip or bzip2 stream, or
+  anything after the first, is refused. Every
+  [`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md)
+  error now has class `zusmt_dimacs_error`, under `zusmt_error`, with a
+  more specific class first.
+- [`sat_option()`](https://pedrobtz.github.io/zusmt/reference/sat_option.md)
+  refuses to set CaDiCaL’s `factor`, `factorcheck` and `checkfrozen`
+  options, with an error of class `zusmt_sat_unsupported_option`;
+  reading them still works
+  ([\#102](https://github.com/pedrobtz/zusmt/issues/102)). Under
+  `factor`, CaDiCaL adds variables of its own, which
+  [`sat_n_vars()`](https://pedrobtz.github.io/zusmt/reference/sat_n_vars.md)
+  counted as the caller’s, so
+  [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md),
+  [`sat_value()`](https://pedrobtz.github.io/zusmt/reference/sat_value.md)
+  and
+  [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)
+  aborted, and all three options make CaDiCaL refuse literals zusmt
+  accepts.
+- `sat_trace_proof(format = "veripb")` is refused, with an error of
+  class `zusmt_sat_unsupported_proof`
+  ([\#97](https://github.com/pedrobtz/zusmt/issues/97)). Through the
+  API, CaDiCaL numbers a VeriPB proof’s constraints differently from the
+  CNF and writes no header line, so no VeriPB checker could load one.
+- An interrupt during
+  [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md),
+  [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md)
+  or
+  [`sat_simplify()`](https://pedrobtz.github.io/zusmt/reference/sat_simplify.md)
+  is now an error of class `zusmt_sat_interrupted`, under `zusmt_error`,
+  rather than R’s interrupt condition
+  ([\#104](https://github.com/pedrobtz/zusmt/issues/104)). An
+  interrupted
+  [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)
+  lost the models it had found, though it had already blocked them in
+  the solver, so enumerating again missed them and reported itself
+  complete. Now any error that stops an enumeration, a
+  [`setTimeLimit()`](https://rdrr.io/r/base/setTimeLimit.html) included,
+  carries the models found so far as its `solutions`, a
+  `zusmt_sat_solutions` marked incomplete, and a second enumeration
+  finds exactly the rest. A `constraint` given to the enumeration is no
+  longer left pending on the solver.
+
+### New features
+
+- SAT solving, with a bundled copy of the CaDiCaL solver, 3.1.1
+  ([\#54](https://github.com/pedrobtz/zusmt/issues/54)): the `sat_*`
+  functions,
+  [`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md)
+  and
+  [`write_dimacs()`](https://pedrobtz.github.io/zusmt/reference/write_dimacs.md)
+  of `zusat`. The two APIs are separate: a SAT solver handle is refused
+  by the `smt_*` functions and an SMT one by the `sat_*` functions.
 - [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md)
   solves a formula or an incremental solver, returning a type-stable
   data frame of variable assignments.
@@ -59,6 +109,8 @@
 
 ### Bug fixes
 
+#### SMT
+
 - Deep input no longer crashes R by overflowing the C stack
   ([\#93](https://github.com/pedrobtz/zusmt/issues/93)). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small,
@@ -69,6 +121,68 @@
   `zusmt_input_too_deep` instead, leaving the solver usable. This covers
   terms that only become deep through `define-fun`: printing the unsat
   core of a 20,000-long chain crashed even on a normal build.
+- Deep input that the
+  [\#93](https://github.com/pedrobtz/zusmt/issues/93) guard missed no
+  longer crashes R
+  ([\#96](https://github.com/pedrobtz/zusmt/issues/96)).
+  [`smt_check()`](https://pedrobtz.github.io/zusmt/reference/smt_check.md)
+  now decides the `define-fun` chains that crashed it, about 100,000
+  long on an 8 MB C stack and 12,500 on 1 MB. A deep `(get-value)` is
+  refused with `zusmt_input_too_deep`. `(get-option)` and `(get-info)`
+  read back any value up to the nesting cap, where one 2,800 levels deep
+  crashed on a 1 MB stack.
+- The nesting cap now reads string literals as the parser does
+  ([\#101](https://github.com/pedrobtz/zusmt/issues/101)). A `\"` inside
+  a string is an escaped quote to the parser but ended the string for
+  the cap, so input past 10,000 levels got through after one, and a
+  shallow script with parentheses after one was refused. A lone
+  backslash in a string, as in `(echo "a\b")`, crashed R; it is now an
+  ordinary character, as SMT-LIB 2.6 says.
+- [`smt_check()`](https://pedrobtz.github.io/zusmt/reference/smt_check.md)
+  with a finite `timeout` too large for the clock, 1e10 seconds or more,
+  no longer reports `"unknown"` and a timeout at once
+  ([\#61](https://github.com/pedrobtz/zusmt/issues/61)). The conversion
+  to the clock’s nanoseconds overflowed into the past. A timeout that
+  far out is now no limit, as `Inf` is.
+
+#### SAT
+
+- A SAT solver that CaDiCaL refused a call on part-way through can no
+  longer give a wrong answer
+  ([\#99](https://github.com/pedrobtz/zusmt/issues/99)). A literal
+  refused in the middle of a clause left the literals before it in
+  CaDiCaL’s open clause, so the next
+  [`sat_add()`](https://pedrobtz.github.io/zusmt/reference/sat_add.md)
+  continued that clause and a later solve could report `"sat"` for an
+  unsatisfiable formula. Such a solver is now refused by every later
+  call, with an error of class `zusmt_sat_unusable`, and
+  [`print()`](https://rdrr.io/r/base/print.html) says so.
+- LRAT proofs from `sat_trace_proof(format = "lrat")` now number the
+  clauses as the CNF does, 1 to m in the order they were added, so they
+  check against
+  [`write_dimacs()`](https://pedrobtz.github.io/zusmt/reference/write_dimacs.md)
+  of the same clauses
+  ([\#97](https://github.com/pedrobtz/zusmt/issues/97)). CaDiCaL
+  numbered them from a counter it shares with derived clauses, so a
+  clause added after anything was derived (a unit simplifying a later
+  clause, an earlier solve, a blocking clause from
+  [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md))
+  had a different number, and no LRAT checker accepted the proof.
+- An interrupt or a
+  [`setTimeLimit()`](https://rdrr.io/r/base/setTimeLimit.html) error
+  during
+  [`sat_add()`](https://pedrobtz.github.io/zusmt/reference/sat_add.md)
+  of a list, or during
+  [`sat_at_most()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md),
+  [`sat_at_least()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md)
+  or
+  [`sat_exactly()`](https://pedrobtz.github.io/zusmt/reference/cardinality.md),
+  now leaves the solver with the whole batch or none of it
+  ([\#103](https://github.com/pedrobtz/zusmt/issues/103)). A stop
+  between two clauses left part of a constraint added and its auxiliary
+  variables unrecorded, so a later
+  [`sat_add()`](https://pedrobtz.github.io/zusmt/reference/sat_add.md)
+  could use them.
 - [`sat_limit()`](https://pedrobtz.github.io/zusmt/reference/sat_limit.md)
   now bounds every solve of
   [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md),
@@ -80,12 +194,24 @@
   [`sat_solutions()`](https://pedrobtz.github.io/zusmt/reference/sat_solutions.md)
   was called, and a solve that reaches one ends the enumeration as
   incomplete.
-- [`smt_check()`](https://pedrobtz.github.io/zusmt/reference/smt_check.md)
-  with a finite `timeout` too large for the clock, 1e10 seconds or more,
-  no longer reports `"unknown"` and a timeout at once
-  ([\#61](https://github.com/pedrobtz/zusmt/issues/61)). The conversion
-  to the clock’s nanoseconds overflowed into the past. A timeout that
-  far out is now no limit, as `Inf` is.
+- `sat_solutions(limit = 0)` now consumes the limits set with
+  [`sat_limit()`](https://pedrobtz.github.io/zusmt/reference/sat_limit.md),
+  as every other enumeration does
+  ([\#105](https://github.com/pedrobtz/zusmt/issues/105)). They stayed
+  pending and bounded the next
+  [`sat_solve()`](https://pedrobtz.github.io/zusmt/reference/sat_solve.md),
+  which could then report `"unknown"` for a formula it would have
+  decided.
+- [`read_dimacs()`](https://pedrobtz.github.io/zusmt/reference/read_dimacs.md)
+  gives the same formula in every locale
+  ([\#106](https://github.com/pedrobtz/zusmt/issues/106)). It now reads
+  bytes: a comment may be in any encoding, only ASCII whitespace
+  separates tokens, and a UTF-8 byte order mark at the start is skipped.
+  A latin1 comment was refused in a UTF-8 session, and a BOM in a C one.
+  [`write_dimacs()`](https://pedrobtz.github.io/zusmt/reference/write_dimacs.md)
+  likewise writes the same bytes everywhere: comments in UTF-8, which a
+  C session wrote as `<U+00E9>` escapes, and lines ending in a line
+  feed, where Windows wrote a carriage return too.
 - A forked child, from
   [`parallel::mcparallel()`](https://rdrr.io/r/parallel/mcparallel.html)
   or `mclapply()`, no longer corrupts a proof its parent is recording
@@ -106,6 +232,53 @@
   [`sat_close_proof()`](https://pedrobtz.github.io/zusmt/reference/sat_close_proof.md)
   refuse with an error. Solvers that are not tracing work in a child as
   before.
+- A forked child that collects a solver tracing a proof no longer writes
+  to the proof’s stream after closing it
+  ([\#98](https://github.com/pedrobtz/zusmt/issues/98)), which on glibc
+  was a use of freed memory.
+- [`print()`](https://rdrr.io/r/base/print.html) of a SAT solver
+  restored by [`readRDS()`](https://rdrr.io/r/base/readRDS.html),
+  [`load()`](https://rdrr.io/r/base/load.html) or
+  [`unserialize()`](https://rdrr.io/r/base/serialize.html) now reports
+  in one line that the handle is no longer valid, instead of printing
+  its header and then failing
+  ([\#114](https://github.com/pedrobtz/zusmt/issues/114)). A solver does
+  not survive serialization, and every other call on such a copy is an
+  error, as before.
+
+### Other changes
+
+- The shared object no longer links `popen` and `pclose`
+  ([\#107](https://github.com/pedrobtz/zusmt/issues/107),
+  [\#108](https://github.com/pedrobtz/zusmt/issues/108)). CaDiCaL’s
+  reader for compressed files called them, and on macOS OpenSMT ran `ps`
+  through them to report memory. zusmt never reads a file through
+  CaDiCaL and never asks for that figure, so nothing a user can call
+  changes. Every rewrite of the bundled CaDiCaL now fails the re-vendor
+  if it matches nothing, and a test checks the built object for
+  process-spawning symbols.
+- Tests and CI: the stack-guard tests straddle the guard’s reserve
+  ([\#112](https://github.com/pedrobtz/zusmt/issues/112)), the auto
+  cardinality encoding is brute-forced past its threshold
+  ([\#113](https://github.com/pedrobtz/zusmt/issues/113)), every C check
+  the R layer masks is called directly
+  ([\#115](https://github.com/pedrobtz/zusmt/issues/115)), the fork
+  guard and limits spent before an enumeration are tested
+  ([\#111](https://github.com/pedrobtz/zusmt/issues/111),
+  [\#116](https://github.com/pedrobtz/zusmt/issues/116)), a test’s seed
+  is scoped with withr
+  ([\#110](https://github.com/pedrobtz/zusmt/issues/110)), gctorture
+  runs the SAT tests too
+  ([\#109](https://github.com/pedrobtz/zusmt/issues/109),
+  [\#117](https://github.com/pedrobtz/zusmt/issues/117)), and the
+  interrupt tests land an interrupt at every site of an add, a solve and
+  an enumeration through a test hook
+  ([\#80](https://github.com/pedrobtz/zusmt/issues/80)).
+- An interrupt already pending when
+  [`sat_add()`](https://pedrobtz.github.io/zusmt/reference/sat_add.md),
+  a cardinality constraint or a solve starts now stops it before it
+  changes the solver
+  ([\#80](https://github.com/pedrobtz/zusmt/issues/80)).
 
 ## zusmt 0.1.0
 

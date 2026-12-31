@@ -88,7 +88,7 @@ the error, declare your whole variable range up front with
 
 A constraint is added whole or not at all: if it cannot be encoded, for
 instance because its auxiliaries would pass the maximum variable index,
-nothing is added.
+or the call is interrupted, nothing is added.
 
 ## Choosing an encoding
 

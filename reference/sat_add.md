@@ -33,8 +33,9 @@ sat_add(solver, x)
 
 ## Details
 
-Every clause is checked before any is added, so an error part-way
-through a list leaves the solver as it was.
+Every clause is checked before any is added, and a list is added in one
+call, so an error or an interrupt part-way through it leaves the solver
+as it was.
 
 ## Examples
 

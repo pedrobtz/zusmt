@@ -11,7 +11,7 @@ terminating zero is needed; it is added internally."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zusmt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,8 +75,9 @@ introduced as auxiliary (see <code><a href="sat_reserve.html">sat_reserve()</a><
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Every clause is checked before any is added, so an error part-way through
-a list leaves the solver as it was.</p>
+    <p>Every clause is checked before any is added, and a list is added in one
+call, so an error or an interrupt part-way through it leaves the solver as
+it was.</p>
     </div>
 
     <div class="section level2">

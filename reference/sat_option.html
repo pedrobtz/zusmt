@@ -11,7 +11,7 @@ unknown name is an error rather than a silent no-op."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zusmt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,6 +79,12 @@ stored, invisibly.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Each option has a range, and a value outside it is an error. CaDiCaL itself
 would clamp it to the nearest bound without saying so.</p>
+<p>Three options cannot be set, and setting one is an error of class
+<code>zusmt_sat_unsupported_option</code>: <code>"factor"</code>, <code>"factorcheck"</code> and
+<code>"checkfrozen"</code>. <code>"factor"</code> has CaDiCaL add variables of its own, which
+<code><a href="sat_n_vars.html">sat_n_vars()</a></code> would count as yours and which no later clause may use, and
+it and the other two make CaDiCaL refuse literals that zusmt accepts, which
+leaves the solver unusable. Reading them is allowed.</p>
     </div>
 
     <div class="section level2">

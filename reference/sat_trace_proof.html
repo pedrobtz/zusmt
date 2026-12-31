@@ -15,7 +15,7 @@ binding has to be trusted for that check to be meaningful."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zusmt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -134,6 +134,13 @@ added after an earlier solve, and the blocking clauses
 and DRAT records none of them. The checker needs all of them.</p></li>
 </ul><p>A constraint from <code><a href="sat_constrain.html">sat_constrain()</a></code> behaves like an assumption: a
 refutation that relies on it refutes the formula plus that clause.</p>
+<p>An LRAT proof names clauses by number, and it numbers them as a checker
+numbers a CNF file: the clauses added while tracing, 1 to m, in the order
+they were added, so <code><a href="write_dimacs.html">write_dimacs()</a></code> of the same clauses in the same order
+is what to give the checker. Derived clauses come after m. CaDiCaL itself
+numbers original and derived clauses from one counter, so its own LRAT
+for a formula built through the API refers to the wrong clauses; zusmt
+writes it to a scratch file and renumbers it when the proof is closed.</p>
     </div>
     <div class="section level2">
     <h2 id="formats">Formats<a class="anchor" aria-label="anchor" href="#formats"></a></h2>
@@ -155,10 +162,13 @@ where the check itself has to be trusted.</p></dd>
 
 </dl><p><code>format</code> sets CaDiCaL's <code>lrat</code> option on every call, so a retry with a
 different format gets the format asked for. Other formats CaDiCaL
-supports – FRAT, VeriPB, IDRUP, LIDRUP – are reachable by setting the
+supports – FRAT, IDRUP, LIDRUP – are reachable by setting the
 corresponding option with <code><a href="sat_option.html">sat_option()</a></code> before calling this. CaDiCaL
-picks the first one enabled in the order VeriPB, FRAT, LRAT, IDRUP,
-LIDRUP, DRAT, so <code>"veripb"</code> and <code>"frat"</code> take precedence over <code>format</code>.</p>
+picks the first one enabled in the order FRAT, LRAT, IDRUP, LIDRUP, DRAT,
+so <code>"frat"</code> takes precedence over <code>format</code>. VeriPB is refused, with an
+error of class <code>zusmt_sat_unsupported_proof</code>: CaDiCaL writes its header
+only when it reads the formula itself, so through the API no VeriPB
+checker would load the proof.</p>
 <p>If tracing cannot start, for instance because <code>path</code> cannot be opened,
 the <code>binary</code> and <code>lrat</code> options are restored to their previous values.</p>
     </div>

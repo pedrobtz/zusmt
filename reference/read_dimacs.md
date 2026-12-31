@@ -13,7 +13,7 @@ read_dimacs(path)
 
 - path:
 
-  Path to a `.cnf` file.
+  Path to a `.cnf` file, which may be compressed.
 
 ## Value
 
@@ -38,6 +38,25 @@ actually do:
 - a `%` line ends the file, which is what SATLIB benchmarks use. Without
   this the `0` that follows it would be read as an empty clause and turn
   every SATLIB instance unsatisfiable.
+
+It is strict about what can only be corruption. A file compressed with
+gzip, bzip2, xz or zstd (where R supports zstd) is decompressed, and
+must decode completely: a truncated or damaged stream is an error, not
+the clauses before the damage. So is a gzip or bzip2 file with anything
+after its first stream, such as a second one appended to it (decompress
+those first). A NUL byte anywhere is an error too.
+
+The file is read as bytes, so the result does not depend on the
+session's locale. Comments may be in any encoding, since they are
+skipped unread; outside them, only ASCII whitespace separates tokens. A
+UTF-8 byte order mark at the start of the file is skipped.
+
+Every error `read_dimacs()` raises has class `zusmt_dimacs_error`, under
+`zusmt_error`, and one of `zusmt_dimacs_missing` (no such file),
+`zusmt_dimacs_corrupt` (a compressed stream that does not decode),
+`zusmt_dimacs_nul`, `zusmt_dimacs_bad_token` (anything but a decimal
+integer outside comments) or `zusmt_dimacs_literal_range` (a literal
+beyond the maximum variable index).
 
 ## See also
 

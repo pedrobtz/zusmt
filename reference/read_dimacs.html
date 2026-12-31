@@ -9,7 +9,7 @@ usually how a real problem arrives."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zusmt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,7 +55,7 @@ usually how a real problem arrives.</p>
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Path to a <code>.cnf</code> file.</p></dd>
+<dd><p>Path to a <code>.cnf</code> file, which may be compressed.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -73,7 +73,23 @@ plenty of files disagree with themselves, and the clauses are the truth;</p></li
 <li><p>a <code>%</code> line ends the file, which is what SATLIB benchmarks use. Without
 this the <code>0</code> that follows it would be read as an empty clause and turn
 every SATLIB instance unsatisfiable.</p></li>
-</ul></div>
+</ul><p>It is strict about what can only be corruption. A file compressed with
+gzip, bzip2, xz or zstd (where R supports zstd) is decompressed, and must
+decode completely: a truncated or damaged stream is an error, not the
+clauses before the damage. So is a gzip or bzip2 file with anything after
+its first stream, such as a second one appended to it (decompress those
+first). A NUL byte anywhere is an error too.</p>
+<p>The file is read as bytes, so the result does not depend on the session's
+locale. Comments may be in any encoding, since they are skipped unread;
+outside them, only ASCII whitespace separates tokens. A UTF-8 byte order
+mark at the start of the file is skipped.</p>
+<p>Every error <code>read_dimacs()</code> raises has class <code>zusmt_dimacs_error</code>, under
+<code>zusmt_error</code>, and one of <code>zusmt_dimacs_missing</code> (no such file),
+<code>zusmt_dimacs_corrupt</code> (a compressed stream that does not decode),
+<code>zusmt_dimacs_nul</code>, <code>zusmt_dimacs_bad_token</code> (anything but a decimal
+integer outside comments) or <code>zusmt_dimacs_literal_range</code> (a literal beyond
+the maximum variable index).</p>
+    </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="write_dimacs.html">write_dimacs()</a></code></p></div>

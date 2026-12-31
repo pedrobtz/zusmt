@@ -13,7 +13,7 @@ this is much cheaper than solving from scratch each time."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">zusmt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -114,7 +114,8 @@ is not retained afterwards. A constraint already set on the solver with
 <code><a href="sat_constrain.html">sat_constrain()</a></code> would cover only the first solve, so enumerating while
 one is pending is an error.</p>
 <p>Limits set with <code><a href="sat_limit.html">sat_limit()</a></code> before the call bound each solve of the
-enumeration, each with the full budget, and are not retained afterwards.
+enumeration, each with the full budget, and are not retained afterwards,
+even when no solve runs (<code>limit = 0</code>).
 A solve that reaches one ends the enumeration as incomplete.</p></dd>
 
 
@@ -152,6 +153,22 @@ between a handful of answers and an intractable number of them.</p>
 modifies it: afterwards it holds the original formula plus a clause ruling
 out every model found. That is occasionally what you want and usually not,
 so pass the formula instead when the solver is still needed.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="interrupted-enumerations">Interrupted enumerations<a class="anchor" aria-label="anchor" href="#interrupted-enumerations"></a></h2>
+
+
+
+<p>An enumeration stopped part-way, by an interrupt, a <code><a href="https://rdrr.io/r/base/setTimeLimit.html" class="external-link">setTimeLimit()</a></code> or
+any other error, has already blocked the models it found. So they leave
+with the error, as its <code>solutions</code> field: a <a href="zusmt_sat_solutions.html">zusmt_sat_solutions</a> object
+with <code>complete</code> <code>FALSE</code>. An interrupt arrives as an error of class
+<code>zusmt_sat_interrupted</code>; other errors keep their class. Every model the
+solver has blocked is among them, and the last may not have been blocked
+yet, so enumerating again from the solver finds the rest:</p>
+<p></p><div class="sourceCode r"><pre><code><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/sat_solutions.html">sat_solutions</a></span><span class="op">(</span><span class="va">s</span>, limit <span class="op">=</span> <span class="cn">Inf</span><span class="op">)</span>, error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">)</span></span>
+<span><span class="va">rest</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sat_solutions.html">sat_solutions</a></span><span class="op">(</span><span class="va">s</span>, limit <span class="op">=</span> <span class="cn">Inf</span><span class="op">)</span></span></code></pre><p></p></div>
+<p>Neither the <code>constraint</code> nor a <code><a href="sat_limit.html">sat_limit()</a></code> is left pending on the solver.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

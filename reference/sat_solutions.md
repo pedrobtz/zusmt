@@ -73,8 +73,9 @@ sat_solutions(
   Limits set with
   [`sat_limit()`](https://pedrobtz.github.io/zusmt/reference/sat_limit.md)
   before the call bound each solve of the enumeration, each with the
-  full budget, and are not retained afterwards. A solve that reaches one
-  ends the enumeration as incomplete.
+  full budget, and are not retained afterwards, even when no solve runs
+  (`limit = 0`). A solve that reaches one ends the enumeration as
+  incomplete.
 
 - ...:
 
@@ -110,6 +111,25 @@ modifies it: afterwards it holds the original formula plus a clause
 ruling out every model found. That is occasionally what you want and
 usually not, so pass the formula instead when the solver is still
 needed.
+
+## Interrupted enumerations
+
+An enumeration stopped part-way, by an interrupt, a
+[`setTimeLimit()`](https://rdrr.io/r/base/setTimeLimit.html) or any
+other error, has already blocked the models it found. So they leave with
+the error, as its `solutions` field: a
+[zusmt_sat_solutions](https://pedrobtz.github.io/zusmt/reference/zusmt_sat_solutions.md)
+object with `complete` `FALSE`. An interrupt arrives as an error of
+class `zusmt_sat_interrupted`; other errors keep their class. Every
+model the solver has blocked is among them, and the last may not have
+been blocked yet, so enumerating again from the solver finds the rest:
+
+    first <- tryCatch(sat_solutions(s, limit = Inf), error = function(e) e)
+    rest <- sat_solutions(s, limit = Inf)
+
+Neither the `constraint` nor a
+[`sat_limit()`](https://pedrobtz.github.io/zusmt/reference/sat_limit.md)
+is left pending on the solver.
 
 ## See also
 
