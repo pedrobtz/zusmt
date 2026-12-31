@@ -62,6 +62,8 @@ run_with_small_stack <- function(code, stack_kb = 1024L) {
 skip_small_stack <- function() {
   skip_on_os("windows") # no ulimit
   # ASan builds R's own frames many times larger too, so a 1 MB child
-  # measures R rather than the solver.
-  skip_if(address_sanitized(), "1 MB is too small a stack under AddressSanitizer")
+  # measures R rather than the solver. The reason says "ASan", not the full
+  # name: the sanitizers job fails on any log line naming AddressSanitizer,
+  # and testthat prints skip reasons into the log it searches.
+  skip_if(address_sanitized(), "1 MB is too small a stack under ASan")
 }
