@@ -118,3 +118,18 @@ to charge each solve's work against it, and a limit would then mean one
 thing to `sat_solve()` and another to `sat_solutions()`. Refusing a limit
 before an enumeration, as a pending constraint is refused, would break code
 that sets one today.
+
+## A SAT solver restored from a file
+
+Settled on 31 December 2026 by #114.
+
+Serializing a SAT solver keeps its class and drops its address, so
+`readRDS()`, `load()` and `unserialize()` give a handle to nothing. Every
+call on one is refused in C by `handle_from()` ("solver handle is no longer
+valid"), and that is the right answer: there is no solver to restore.
+`print()` reads both of its counts before writing anything, and when that
+fails it prints one line naming the error. It does this in R, with no new C
+entry point such as the SMT half's `C_solver_is_live()`, because the C
+error already says what is wrong and a second check in C would only restate
+it. The cost is that `print()` reports any error from the counts this way,
+which is what a print method should do with a handle it cannot read.

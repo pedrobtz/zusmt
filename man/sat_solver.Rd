@@ -23,6 +23,9 @@ already learned.
 }
 \details{
 The underlying solver is released when the handle is garbage collected.
+A solver lives in the session that created it: one saved with
+\code{\link[=saveRDS]{saveRDS()}} or \code{\link[=save]{save()}} comes back without its solver, and every call on
+it is an error.
 }
 \examples{
 s <- sat_solver(list(c(1, 2), c(-1, 2)))

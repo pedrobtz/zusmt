@@ -60,6 +60,11 @@
   `sat_constrain()`, `sat_reserve()`, `sat_conclude()` and
   `sat_close_proof()` refuse with an error. Solvers that are not tracing
   work in a child as before.
+* `print()` of a SAT solver restored by `readRDS()`, `load()` or
+  `unserialize()` now reports in one line that the handle is no longer
+  valid, instead of printing its header and then failing (#114). A solver
+  does not survive serialization, and every other call on such a copy is an
+  error, as before.
 
 # zusmt 0.1.0
 
