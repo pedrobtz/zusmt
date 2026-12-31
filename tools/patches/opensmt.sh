@@ -35,6 +35,35 @@ patch_exact() { # file, sed-expression, description
   echo "      $1: $3"
 }
 
+# Replace one function whole: the lines from the one equal to <first> through
+# the next one equal to <last>. <first> must occur once and the block must be
+# exactly ${blocks}/<name>.old, so an upstream change to it fails the re-vendor
+# instead of being overwritten; it becomes ${blocks}/<name>.new. Lines are
+# compared as strings, never as patterns. The blocks are written by plain
+# here-documents: inside $(...) the shells disagree about quotes and
+# parentheses in the text, and C++ is full of both.
+# replace_block <file> <first> <last> <name> <description>
+blocks=$(mktemp -d)
+trap 'rm -rf "${blocks}"' EXIT
+replace_block() {
+  _f="${vendor}/$1"
+  [ -f "${_f}" ] || { echo "ERROR: $1 not found" >&2; exit 1; }
+  _n=$(FIRST="$2" awk '$0 == ENVIRON["FIRST"] { n++ } END { print n + 0 }' "${_f}")
+  [ "${_n}" -eq 1 ] || { echo "ERROR: $1: '$2' occurs ${_n} times, not once ($5)" >&2; exit 1; }
+  _now=$(FIRST="$2" LAST="$3" awk '
+    $0 == ENVIRON["FIRST"] { on = 1 }
+    on { print }
+    on && $0 == ENVIRON["LAST"] { exit }' "${_f}")
+  [ "${_now}" = "$(cat "${blocks}/$4.old")" ] ||
+    { echo "ERROR: $1: the block at '$2' is not the one this rule replaces ($5); re-derive it" >&2; exit 1; }
+  FIRST="$2" LAST="$3" BLOCK="${blocks}/$4.new" awk '
+    $0 == ENVIRON["FIRST"] { on = 1; while ((getline line < ENVIRON["BLOCK"]) > 0) print line; next }
+    on { if ($0 == ENVIRON["LAST"]) on = 0; next }
+    { print }' "${_f}" > "${_f}.patched"
+  mv "${_f}.patched" "${_f}"
+  echo "      $1: $5"
+}
+
 # Apply an expression across every file matching a grep pattern, and report
 # how many files changed. rule <name> <grep-ere> <sed-ere>
 rule() {
@@ -401,22 +430,23 @@ patch_exact logics/SubstLoopBreaker.h \
   's/^    union { SNRef s; PTRef t; } vars\[0\];/    __extension__ union { SNRef s; PTRef t; } vars[0];  \/* zusmt: patch rule 17 *\//' \
   'TargetVarList::vars'
 
-# 18. A crash on deep input (#93). The parser is iterative, but five functions
+# 18. A crash on deep input (#93). The parser is iterative, but four functions
 #    recurse once per level of the syntax tree or of a term: building a term
-#    (parseTerm) or a sort (sortFromASTNode) from the tree, reading an
-#    s-expression attribute (ConfValue), and printing a term (printTerm_,
-#    pp), which unsat cores, interpolants and get-value reach. No fixed depth
-#    is safe for them -- a level costs from about 128 bytes (-O2) to about 4 KB
-#    (gcc ASan with LTO), and a chain of define-funs builds a term of any
-#    depth from text three levels deep -- so each now starts by asking the
-#    stack guard (zusmt::check_stack() in src/r_compat.h), which throws a
-#    classed condition_error before the stack runs out. Upstream catches only
-#    ApiException and std::logic_error, so it unwinds to the R boundary.
-#    printTerm_ is virtual; ArithLogic's override ends in Logic::printTerm_,
-#    so every level still passes the check. Re-audit these five at each bump:
-#    a new recursive function needs a line here.
+#    (parseTerm) or a sort (sortFromASTNode) from the tree, and printing a term
+#    (printTerm_, pp), which unsat cores, interpolants and get-value reach. No
+#    fixed depth is safe for them -- a level costs from about 128 bytes (-O2)
+#    to about 4 KB (gcc ASan with LTO), and a chain of define-funs builds a
+#    term of any depth from text three levels deep -- so each now starts by
+#    asking the stack guard (zusmt::check_stack() in src/r_compat.h), which
+#    throws a classed condition_error before the stack runs out. Upstream
+#    catches only ApiException and std::logic_error, so it unwinds to the R
+#    boundary. printTerm_ is virtual; ArithLogic's override ends in
+#    Logic::printTerm_, so every level still passes the check. Rules 20 to 26
+#    cover the rest of the recursion (#96); ConfValue's constructor, guarded
+#    here at first, is iterative under rule 22. Re-audit all of them at each
+#    bump: a new recursive function needs a line in one of these rules.
 echo "==> the C stack guard on the recursive functions"
-for f in api/Interpret.cc logics/Logic.cc options/SMTConfig.cc; do
+for f in api/Interpret.cc logics/Logic.cc; do
   grep -q '^#include <r_compat.h>$' "${vendor}/${f}" ||
     { echo "ERROR: ${f} no longer includes r_compat.h (rule 11); rule 18 needs it" >&2; exit 1; }
 done
@@ -436,10 +466,6 @@ patch_exact logics/Logic.cc \
   's|^std::string Logic::pp(PTRef tr) const {$|&\
     zusmt::check_stack();  /* zusmt: patch rule 18 */|' \
   'Logic::pp(): check the C stack first'
-patch_exact options/SMTConfig.cc \
-  's|^  ConfValue::ConfValue(const ASTNode& s_expr_n) {$|&\
-      zusmt::check_stack();  /* zusmt: patch rule 18 */|' \
-  'ConfValue(const ASTNode&): check the C stack first'
 
 # 19. The syntax tree's destructor recursed once per level too, and a
 #    destructor may neither overflow nor throw. ~ASTNode now frees the tree
@@ -490,6 +516,924 @@ patch_exact options/SMTConfig.h \
   '~ASTNode(): free the tree from a work list, not by recursion'
 grep -q 'zusmt: patch rule 19' "${vendor}/options/SMTConfig.h" ||
   { echo "ERROR: rule 19 did not land in options/SMTConfig.h" >&2; exit 1; }
+
+# 20. The rest of #93's crash (#96). Rule 18 guarded the functions that build
+#    and print terms, but a term deep only through define-funs is walked by
+#    more of the solver than those. The audit behind rules 20 to 26 took the
+#    call graph of every vendored source (clang -emit-llvm at -O0 and -O1, so
+#    tail calls are seen), kept each recursive cycle whose depth follows the
+#    input, and drove them with deep input under 512 KB to 8 MB stacks.
+#    Recursions the solver reaches while checking (smt_check()) are made
+#    iterative rather than guarded: a throw from the middle of a check could
+#    leave the solver half updated, where an error from printing cannot.
+#    The first is Egraph::declareTermRecursively, which declares a term's
+#    arguments before the term, once per level, and crashed smt_check() on a
+#    define-fun chain 104,000 deep under an 8 MB stack and 12,500 deep under
+#    1 MB (a QF_AX store chain crashes in the same frame). It now keeps its
+#    own work list of (term, next argument), visiting terms in the same order.
+echo "==> iterative walks in place of recursion that deep input reaches"
+cat > "${blocks}/egraph.old" <<'BLOCK'
+void Egraph::declareTermRecursively(PTRef tr) {
+    if (declared.find(tr) != declared.end()) { return; } // already declared
+    const Pterm& term = logic.getPterm(tr);
+    // declare first the childen and then the current term
+    assert(not logic.isIte(tr));
+    for (PTRef child : term) {
+        declareTermRecursively(child);
+    }
+
+    if (enode_store.needsEnode(tr)) {
+        // Only mark as declared if declareTerm actually declared the term.  This is important since whether
+        // tr needs an enode could change after incremental calls in surprising ways as a result of simplifications.
+        declareTerm(tr);
+        declared.insert(tr);
+    }
+}
+BLOCK
+cat > "${blocks}/egraph.new" <<'BLOCK'
+void Egraph::declareTermRecursively(PTRef tr) {  /* zusmt: patch rule 20 -- iterative */
+    if (declared.find(tr) != declared.end()) { return; } // already declared
+    // declare first the childen and then the current term: a work list of
+    // (term, next child) in place of the recursion, in the same order
+    std::vector<std::pair<PTRef, int>> pending{{tr, 0}};
+    while (not pending.empty()) {
+        auto & [current, next] = pending.back();
+        assert(not logic.isIte(current));
+        if (next < logic.getPterm(current).size()) {
+            PTRef const child = logic.getPterm(current)[next++];
+            if (declared.find(child) == declared.end()) { pending.push_back({child, 0}); }
+            continue;
+        }
+        PTRef const done = current;
+        pending.pop_back();
+        if (enode_store.needsEnode(done)) {
+            // Only mark as declared if declareTerm actually declared the term.  This is important since whether
+            // tr needs an enode could change after incremental calls in surprising ways as a result of simplifications.
+            declareTerm(done);
+            declared.insert(done);
+        }
+    }
+}
+BLOCK
+replace_block tsolvers/egraph/EgraphSolver.cc \
+  'void Egraph::declareTermRecursively(PTRef tr) {' '}' \
+  egraph 'Egraph::declareTermRecursively(): a work list, not recursion'
+
+# 21. Model::evaluate computes a term's value from its arguments' values, once
+#    per level, for (get-value). It crashed (get-value) on a Boolean chain
+#    20,000 deep under 1 MB. Now a work list of (term, next argument) and a
+#    stack of the arguments' values, caching each value as the recursion did.
+cat > "${blocks}/model.old" <<'BLOCK'
+PTRef Model::evaluate(PTRef term) {
+    if (logic.isConstant(term)) { return term; }
+    if (hasDerivedVal(term)) { return getDerivedVal(term); }
+    if (logic.isVar(term)) {
+        if (hasVarVal(term)) { return getVarVal(term); }
+        // else - new variable use and remember default value
+        PTRef defaultVal = logic.getDefaultValuePTRef(term);
+        // cache value and return
+        addDerivedVal(term, defaultVal);
+        return defaultVal;
+    } else {
+        // complex term not seen before, compute and store the value
+        int size = logic.getPterm(term).size();
+        vec<PTRef> nargs;
+        for (int i = 0; i < size; ++i) {
+            PTRef narg = evaluate(logic.getPterm(term)[i]);
+            nargs.push(narg);
+        }
+        SymRef symbol = logic.getPterm(term).symb();
+        PTRef val;
+        if (symDef.find(symbol) != symDef.end()) {
+            TemplateFunction const & tfun = symDef.at(symbol);
+            val = logic.instantiateFunctionTemplate(tfun, nargs);
+        } else {
+            val = logic.insertTerm(symbol, std::move(nargs));
+        }
+        assert(val != PTRef_Undef);
+        addDerivedVal(term, val);
+        return val;
+    }
+}
+BLOCK
+cat > "${blocks}/model.new" <<'BLOCK'
+PTRef Model::evaluate(PTRef term) {  /* zusmt: patch rule 21 -- iterative */
+    // The cases that need no arguments: a constant, a cached value, a variable.
+    auto known = [this](PTRef t, PTRef & out) {
+        if (logic.isConstant(t)) { out = t; return true; }
+        if (hasDerivedVal(t)) { out = getDerivedVal(t); return true; }
+        if (logic.isVar(t)) {
+            if (hasVarVal(t)) { out = getVarVal(t); return true; }
+            // else - new variable use and remember default value
+            PTRef defaultVal = logic.getDefaultValuePTRef(t);
+            // cache value and return
+            addDerivedVal(t, defaultVal);
+            out = defaultVal;
+            return true;
+        }
+        return false;
+    };
+    PTRef val = PTRef_Undef;
+    if (known(term, val)) { return val; }
+    // complex term not seen before: a work list of (term, next argument) in
+    // place of the recursion, the arguments' values on a stack of their own
+    std::vector<std::pair<PTRef, int>> pending{{term, 0}};
+    std::vector<PTRef> values;
+    while (true) {
+        auto & [current, next] = pending.back();
+        int size = logic.getPterm(current).size();
+        if (next < size) {
+            PTRef const arg = logic.getPterm(current)[next++];
+            PTRef narg = PTRef_Undef;
+            if (known(arg, narg)) { values.push_back(narg); }
+            else { pending.push_back({arg, 0}); }
+            continue;
+        }
+        vec<PTRef> nargs;
+        for (std::size_t i = values.size() - static_cast<std::size_t>(size); i < values.size(); ++i) {
+            nargs.push(values[i]);
+        }
+        values.resize(values.size() - static_cast<std::size_t>(size));
+        SymRef symbol = logic.getPterm(current).symb();
+        if (symDef.find(symbol) != symDef.end()) {
+            TemplateFunction const & tfun = symDef.at(symbol);
+            val = logic.instantiateFunctionTemplate(tfun, nargs);
+        } else {
+            val = logic.insertTerm(symbol, std::move(nargs));
+        }
+        assert(val != PTRef_Undef);
+        addDerivedVal(current, val);
+        pending.pop_back();
+        if (pending.empty()) { return val; }
+        values.push_back(val);
+    }
+}
+BLOCK
+replace_block models/Model.cc \
+  'PTRef Model::evaluate(PTRef term) {' '}' \
+  model 'Model::evaluate(): a work list, not recursion'
+
+# 22. A (set-option) or (set-info) value is a ConfValue, a tree as deep as the
+#    s-expression. Building it, copying it, assigning it, printing it
+#    ((get-option), (get-info)) and freeing it all recursed. Rule 18 guarded
+#    only the first, on the reasoning that the others have smaller frames; at
+#    -O2 toString() takes about 356 bytes a level, more than the constructor,
+#    so under 1 MB a value 2,799 deep was accepted and crashed get-option. All
+#    five are iterative now, through helpers that do one level and queue a
+#    list's elements, so any value the parser accepts can be read back and
+#    freed, and none needs the guard. The destructor and the others allocate
+#    their work lists, so running out of memory while freeing a value calls
+#    std::terminate, as rule 19's destructor does.
+cat > "${blocks}/confvalue_ast.old" <<'BLOCK'
+  ConfValue::ConfValue(const ASTNode& s_expr_n) {
+      if (s_expr_n.getType() == SEXPRL_T) {
+          type = O_LIST;
+          configs = new std::list<ConfValue*>;
+          for (auto i = s_expr_n.children->begin(); i != s_expr_n.children->end(); i++)
+              configs->push_back(new ConfValue(**i));
+      }
+      else if (s_expr_n.getType() == SYM_T) {
+          type   = O_SYM;
+          strval = strdup(s_expr_n.getValue());
+      }
+      else if (s_expr_n.getType() == SPECC_T) {
+          ASTNode& spn = **(s_expr_n.children->begin());
+          if (spn.getType() == NUM_T) {
+            type = O_NUM;
+            numval = atoi(spn.getValue());
+          }
+          else if (spn.getType() == DEC_T) {
+              type = O_DEC;
+              char* end;
+              decval = strtod(spn.getValue(), &end);
+              assert(end != NULL);
+          }
+          else if (spn.getType() == HEX_T) {
+              type = O_HEX;
+              std::string tmp(spn.getValue());
+              tmp.erase(0,2);
+              char* end;
+              unumval = strtoul(tmp.c_str(), &end, 16);
+              assert(end != NULL);
+          }
+          else if (spn.getType() == BIN_T) {
+              type = O_BIN;
+              std::string tmp(spn.getValue());
+              tmp.erase(0,2);
+              char* end;
+              unumval = strtoul(tmp.c_str(), &end, 2);
+              assert(end != NULL);
+          }
+          else if (spn.getType() == STR_T) {
+              type = O_STR;
+              strval = strdup(spn.getValue());
+          }
+          else assert(false);
+      }
+      else if (s_expr_n.getType() == UATTR_T) {
+          type = O_ATTR;
+          strval = strdup(s_expr_n.getValue());
+      }
+      else assert(false); //Not implemented
+  }
+BLOCK
+cat > "${blocks}/confvalue_ast.new" <<'BLOCK'
+  // zusmt: patch rule 22 -- ConfValue's walkers without recursion (#96).
+  // Each helper does one level, queueing a list's elements for its caller's
+  // loop, so a value of any depth is built, copied, printed and freed with no
+  // more stack than a flat one.
+  namespace {
+  using ZusmtFromAst = std::vector<std::pair<ConfValue *, ASTNode const *>>;
+  using ZusmtCopy = std::vector<std::pair<ConfValue *, ConfValue const *>>;
+
+  // One level of ConfValue(const ASTNode&). A list's elements start empty.
+  void zusmtFromAst(ConfValue & v, const ASTNode& s_expr_n, ZusmtFromAst & pending) {
+      if (s_expr_n.getType() == SEXPRL_T) {
+          v.type = O_LIST;
+          v.configs = new std::list<ConfValue*>;
+          for (auto i = s_expr_n.children->begin(); i != s_expr_n.children->end(); i++) {
+              v.configs->push_back(new ConfValue());
+              pending.push_back({v.configs->back(), *i});
+          }
+      }
+      else if (s_expr_n.getType() == SYM_T) {
+          v.type   = O_SYM;
+          v.strval = strdup(s_expr_n.getValue());
+      }
+      else if (s_expr_n.getType() == SPECC_T) {
+          ASTNode& spn = **(s_expr_n.children->begin());
+          if (spn.getType() == NUM_T) {
+            v.type = O_NUM;
+            v.numval = atoi(spn.getValue());
+          }
+          else if (spn.getType() == DEC_T) {
+              v.type = O_DEC;
+              char* end;
+              v.decval = strtod(spn.getValue(), &end);
+              assert(end != NULL);
+          }
+          else if (spn.getType() == HEX_T) {
+              v.type = O_HEX;
+              std::string tmp(spn.getValue());
+              tmp.erase(0,2);
+              char* end;
+              v.unumval = strtoul(tmp.c_str(), &end, 16);
+              assert(end != NULL);
+          }
+          else if (spn.getType() == BIN_T) {
+              v.type = O_BIN;
+              std::string tmp(spn.getValue());
+              tmp.erase(0,2);
+              char* end;
+              v.unumval = strtoul(tmp.c_str(), &end, 2);
+              assert(end != NULL);
+          }
+          else if (spn.getType() == STR_T) {
+              v.type = O_STR;
+              v.strval = strdup(spn.getValue());
+          }
+          else assert(false);
+      }
+      else if (s_expr_n.getType() == UATTR_T) {
+          v.type = O_ATTR;
+          v.strval = strdup(s_expr_n.getValue());
+      }
+      else assert(false); //Not implemented
+  }
+
+  // One level of the copy constructor and of assignment, which copy alike.
+  void zusmtCopy(ConfValue & v, const ConfValue& other, ZusmtCopy & pending) {
+      v.type = other.type;
+      if (v.type == O_NUM) v.numval = other.numval;
+      else if (v.type == O_STR) v.strval = strdup(other.strval);
+      else if (v.type == O_DEC) v.decval = other.decval;
+      else if (v.type == O_LIST) {
+          v.configs = new std::list<ConfValue*>;
+          for (ConfValue * value : *other.configs) {
+              v.configs->push_back(new ConfValue());
+              pending.push_back({v.configs->back(), value});
+          }
+      }
+      else if (v.type == O_SYM)
+          v.strval = strdup(other.strval);
+      else if (v.type == O_HEX)
+          v.unumval = other.unumval;
+      else if (v.type == O_BIN)
+          v.unumval = other.unumval;
+      else if (v.type == O_ATTR)
+          v.strval = strdup(other.strval);
+      else if (v.type == O_BOOL)
+          v.numval = other.numval;
+      else if (v.type == O_EMPTY)
+          v.strval = strdup("");
+      else assert(false);
+  }
+
+  void zusmtCopyAll(ConfValue & v, const ConfValue& other) {
+      ZusmtCopy pending;
+      zusmtCopy(v, other, pending);
+      while (not pending.empty()) {
+          auto [to, from] = pending.back();
+          pending.pop_back();
+          zusmtCopy(*to, *from, pending);
+      }
+  }
+
+  // One level of the destructor. What it owned is freed or queued, and the
+  // value is left owning nothing, so deleting it does not recurse.
+  void zusmtRelease(ConfValue & v, std::vector<ConfValue *> & pending) {
+      if (v.type == O_STR && v.strval != NULL) {
+          free(v.strval);
+          v.strval = NULL;
+      }
+      else if (v.type == O_EMPTY)
+          free(v.strval);
+      else if (v.type == O_LIST) {
+          for (auto * value : *v.configs)
+              pending.push_back(value);
+          delete v.configs;
+      }
+      else if (v.type == O_SYM)
+          free(v.strval);
+      else if (v.type == O_ATTR)
+          free(v.strval);
+      v.type = O_NUM;
+  }
+  }  // namespace
+
+  ConfValue::ConfValue(const ASTNode& s_expr_n) {  /* zusmt: patch rule 22 */
+      ZusmtFromAst pending;
+      zusmtFromAst(*this, s_expr_n, pending);
+      while (not pending.empty()) {
+          auto [to, from] = pending.back();
+          pending.pop_back();
+          zusmtFromAst(*to, *from, pending);
+      }
+  }
+BLOCK
+replace_block options/SMTConfig.cc \
+  '  ConfValue::ConfValue(const ASTNode& s_expr_n) {' '  }' \
+  confvalue_ast 'ConfValue(const ASTNode&): one level at a time, with helpers for the rest'
+cat > "${blocks}/confvalue_copy.old" <<'BLOCK'
+  ConfValue::ConfValue(const ConfValue& other) {
+      type = other.type;
+      if (type == O_NUM) numval = other.numval;
+      else if (type == O_STR) strval = strdup(other.strval);
+      else if (type == O_DEC) decval = other.decval;
+      else if (type == O_LIST) {
+          configs = new std::list<ConfValue*>;
+          for (ConfValue * value : *other.configs)
+              configs->push_back(new ConfValue(*value));
+      }
+      else if (type == O_SYM)
+          strval = strdup(other.strval);
+      else if (type == O_HEX)
+          unumval = other.unumval;
+      else if (type == O_BIN)
+          unumval = other.unumval;
+      else if (type == O_ATTR)
+          strval = strdup(other.strval);
+      else if (type == O_BOOL)
+          numval = other.numval;
+      else if (type == O_EMPTY)
+          strval = strdup("");
+      else assert(false);
+  }
+BLOCK
+cat > "${blocks}/confvalue_copy.new" <<'BLOCK'
+  ConfValue::ConfValue(const ConfValue& other) {  /* zusmt: patch rule 22 */
+      zusmtCopyAll(*this, other);
+  }
+BLOCK
+replace_block options/SMTConfig.cc \
+  '  ConfValue::ConfValue(const ConfValue& other) {' '  }' \
+  confvalue_copy 'ConfValue(const ConfValue&): iterative'
+cat > "${blocks}/confvalue_assign.old" <<'BLOCK'
+  ConfValue& ConfValue::operator=(const ConfValue& other)
+  {
+      type = other.type;
+      if (type == O_NUM) numval = other.numval;
+      else if (type == O_STR) strval = strdup(other.strval);
+      else if (type == O_DEC) decval = other.decval;
+      else if (type == O_LIST) {
+          configs = new std::list<ConfValue*>;
+          for (ConfValue * value : *other.configs)
+              configs->push_back(new ConfValue(*value));
+      }
+      else if (type == O_SYM)
+          strval = strdup(other.strval);
+      else if (type == O_HEX)
+          unumval = other.unumval;
+      else if (type == O_BIN)
+          unumval = other.unumval;
+      else if (type == O_ATTR)
+          strval = strdup(other.strval);
+      else if (type == O_BOOL)
+          numval = other.numval;
+      else if (type == O_EMPTY)
+          strval = strdup("");
+      else assert(false);
+      return *this;
+  }
+BLOCK
+cat > "${blocks}/confvalue_assign.new" <<'BLOCK'
+  ConfValue& ConfValue::operator=(const ConfValue& other)
+  {  /* zusmt: patch rule 22 */
+      zusmtCopyAll(*this, other);
+      return *this;
+  }
+BLOCK
+replace_block options/SMTConfig.cc \
+  '  ConfValue& ConfValue::operator=(const ConfValue& other)' '  }' \
+  confvalue_assign 'ConfValue::operator=: iterative'
+cat > "${blocks}/confvalue_dtor.old" <<'BLOCK'
+  ConfValue::~ConfValue()
+  {
+      if (type == O_STR && strval != NULL) {
+          free(strval);
+          strval = NULL;
+      }
+      else if (type == O_EMPTY)
+          free(strval);
+      else if (type == O_LIST) {
+          for (auto * value : *configs)
+              delete value;
+          delete configs;
+      }
+      else if (type == O_SYM)
+          free(strval);
+      else if (type == O_ATTR)
+          free(strval);
+  }
+BLOCK
+cat > "${blocks}/confvalue_dtor.new" <<'BLOCK'
+  ConfValue::~ConfValue()
+  {  /* zusmt: patch rule 22 */
+      std::vector<ConfValue *> pending;
+      zusmtRelease(*this, pending);
+      while (not pending.empty()) {
+          ConfValue * value = pending.back();
+          pending.pop_back();
+          zusmtRelease(*value, pending);
+          delete value;  // it owns nothing now, so this does not recurse
+      }
+  }
+BLOCK
+replace_block options/SMTConfig.cc \
+  '  ConfValue::~ConfValue()' '  }' \
+  confvalue_dtor '~ConfValue(): iterative'
+cat > "${blocks}/confvalue_string.old" <<'BLOCK'
+  std::string ConfValue::toString() const {
+      if (type == O_BOOL)
+          return numval == 1 ? "true" : "false";
+      if (type == O_STR)
+          return strval;
+      if (type == O_NUM) {
+          return std::to_string(numval);
+      }
+      if (type == O_EMPTY) {
+          return "";
+      }
+      if (type == O_ATTR) {
+          return strval;
+      }
+      if (type == O_DEC) {
+          std::stringstream ss;
+          ss << decval;
+          return ss.str();
+      }
+      if (type == O_HEX or type == O_BIN) {
+          return std::to_string(unumval);
+      }
+      if (type == O_SYM) {
+          return strval;
+      }
+      if (type == O_LIST) {
+          assert(configs);
+          std::stringstream ss;
+          ss << "( ";
+          for (ConfValue * val : *configs) {
+              ss << val->toString() << " ";
+          }
+          ss << ")";
+          return ss.str();
+      }
+      throw InternalException("Not implemented");
+  }
+BLOCK
+cat > "${blocks}/confvalue_string.new" <<'BLOCK'
+  std::string ConfValue::toString() const {  /* zusmt: patch rule 22 */
+      if (type == O_BOOL)
+          return numval == 1 ? "true" : "false";
+      if (type == O_STR)
+          return strval;
+      if (type == O_NUM) {
+          return std::to_string(numval);
+      }
+      if (type == O_EMPTY) {
+          return "";
+      }
+      if (type == O_ATTR) {
+          return strval;
+      }
+      if (type == O_DEC) {
+          std::stringstream ss;
+          ss << decval;
+          return ss.str();
+      }
+      if (type == O_HEX or type == O_BIN) {
+          return std::to_string(unumval);
+      }
+      if (type == O_SYM) {
+          return strval;
+      }
+      if (type == O_LIST) {
+          assert(configs);
+          std::stringstream ss;
+          // zusmt: patch rule 22 -- a work list of (list, next element) in
+          // place of the recursion; each element is followed by a space
+          using Element = std::list<ConfValue*>::const_iterator;
+          std::vector<std::pair<std::list<ConfValue*> const *, Element>> pending;
+          ss << "( ";
+          pending.push_back({configs, configs->cbegin()});
+          while (not pending.empty()) {
+              auto & [list, next] = pending.back();
+              if (next == list->cend()) {
+                  ss << ")";
+                  pending.pop_back();
+                  if (not pending.empty()) { ss << " "; }
+                  continue;
+              }
+              ConfValue const * val = *next++;
+              if (val->type == O_LIST) {
+                  assert(val->configs);
+                  ss << "( ";
+                  pending.push_back({val->configs, val->configs->cbegin()});
+              } else {
+                  ss << val->toString() << " ";
+              }
+          }
+          return ss.str();
+      }
+      throw InternalException("Not implemented");
+  }
+BLOCK
+replace_block options/SMTConfig.cc \
+  '  std::string ConfValue::toString() const {' '  }' \
+  confvalue_string 'ConfValue::toString(): iterative'
+
+# 23. The array solver's weak-equivalence graph. A chain of n stores is a path
+#    of n nodes, and making a node the representative inverts the path to it,
+#    recursively: makeWeakRepresentative() along primary edges,
+#    makeIndexedWeakRepresentative() along secondary ones, both once per
+#    node, and nothing bounds the chain. Upstream's array solver is slow on
+#    long chains (6,000 stores take 45 seconds), so no test reaches the depth
+#    where these overflow before rule 20's does; they are fixed because
+#    nothing else stops them. Each now collects its path first and inverts it
+#    from the far end, which is the order the recursion's returns took;
+#    mergeSecondary() and getIndexedRepresentative(), tail-recursive (only
+#    -O0 shows the second), are loops.
+cat > "${blocks}/array_indexed.old" <<'BLOCK'
+void ArraySolver::makeIndexedWeakRepresentative(NodeRef nodeRef) {
+    ArrayNode & node = getNode(nodeRef);
+    NodeRef secondaryRef = node.secondaryEdge;
+    if (secondaryRef != NodeRef_Undef) {
+        if (getRoot(getIndexOfPrimaryEdge(secondaryRef)) != getRoot(getIndexOfPrimaryEdge(nodeRef))) {
+            node.secondaryEdge = getNode(secondaryRef).primaryEdge;
+            makeIndexedWeakRepresentative(nodeRef);
+        } else {
+            makeIndexedWeakRepresentative(secondaryRef);
+            // invert secondary edge
+            getNode(secondaryRef).secondaryEdge = nodeRef;
+            getNode(secondaryRef).secondaryStore = node.secondaryStore;
+            node.secondaryEdge = NodeRef_Undef;
+            node.secondaryStore = ERef_Undef;
+        }
+    }
+}
+BLOCK
+cat > "${blocks}/array_indexed.new" <<'BLOCK'
+void ArraySolver::makeIndexedWeakRepresentative(NodeRef nodeRef) {  /* zusmt: patch rule 23 -- iterative */
+    // The recursion followed secondary edges, re-pointing those whose primary
+    // index differs, then inverted each edge it followed on the way back. So:
+    // follow first, then invert from the far end.
+    std::vector<NodeRef> path;
+    NodeRef current = nodeRef;
+    while (true) {
+        ArrayNode & node = getNode(current);
+        NodeRef secondaryRef = node.secondaryEdge;
+        if (secondaryRef == NodeRef_Undef) { break; }
+        if (getRoot(getIndexOfPrimaryEdge(secondaryRef)) != getRoot(getIndexOfPrimaryEdge(current))) {
+            node.secondaryEdge = getNode(secondaryRef).primaryEdge;
+            continue;
+        }
+        path.push_back(current);
+        current = secondaryRef;
+    }
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        ArrayNode & node = getNode(*it);
+        NodeRef secondaryRef = node.secondaryEdge;
+        // invert secondary edge
+        getNode(secondaryRef).secondaryEdge = *it;
+        getNode(secondaryRef).secondaryStore = node.secondaryStore;
+        node.secondaryEdge = NodeRef_Undef;
+        node.secondaryStore = ERef_Undef;
+    }
+}
+BLOCK
+replace_block tsolvers/arraysolver/ArraySolver.cc \
+  'void ArraySolver::makeIndexedWeakRepresentative(NodeRef nodeRef) {' '}' \
+  array_indexed 'ArraySolver::makeIndexedWeakRepresentative(): iterative'
+cat > "${blocks}/array_weak.old" <<'BLOCK'
+void ArraySolver::makeWeakRepresentative(NodeRef nodeRef) {
+    ArrayNode & node = getNode(nodeRef);
+    NodeRef parentRef = node.primaryEdge;
+    if (parentRef != NodeRef_Undef) {
+        makeWeakRepresentative(parentRef);
+        // Invert primary edge
+        getNode(parentRef).primaryEdge = nodeRef;
+        getNode(parentRef).primaryStore = node.primaryStore;
+        // Make representative for i-weak equivalence class
+        // Information about primary store is needed in "makeIndexedWeakRepresentative"!
+        makeIndexedWeakRepresentative(nodeRef);
+        node.primaryEdge = NodeRef_Undef;
+        node.primaryStore = ERef_Undef;
+    }
+}
+BLOCK
+cat > "${blocks}/array_weak.new" <<'BLOCK'
+void ArraySolver::makeWeakRepresentative(NodeRef nodeRef) {  /* zusmt: patch rule 23 -- iterative */
+    // The recursion went to the root along primary edges and inverted each
+    // edge on the way back. So: collect the path, then invert from the root.
+    std::vector<NodeRef> path;
+    for (NodeRef current = nodeRef; getNode(current).primaryEdge != NodeRef_Undef; current = getNode(current).primaryEdge) {
+        path.push_back(current);
+    }
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        ArrayNode & node = getNode(*it);
+        NodeRef parentRef = node.primaryEdge;
+        // Invert primary edge
+        getNode(parentRef).primaryEdge = *it;
+        getNode(parentRef).primaryStore = node.primaryStore;
+        // Make representative for i-weak equivalence class
+        // Information about primary store is needed in "makeIndexedWeakRepresentative"!
+        makeIndexedWeakRepresentative(*it);
+        node.primaryEdge = NodeRef_Undef;
+        node.primaryStore = ERef_Undef;
+    }
+}
+BLOCK
+replace_block tsolvers/arraysolver/ArraySolver.cc \
+  'void ArraySolver::makeWeakRepresentative(NodeRef nodeRef) {' '}' \
+  array_weak 'ArraySolver::makeWeakRepresentative(): iterative'
+cat > "${blocks}/array_merge.old" <<'BLOCK'
+void ArraySolver::mergeSecondary(NodeRef nodeRef, NodeRef root, ERef store, std::unordered_set<ERef,ERefHash> && forbiddenIndices) {
+    if (nodeRef == root) { return; }
+    ArrayNode & node = getNode(nodeRef);
+    ERef primaryIndex = getRoot(getIndexOfPrimaryEdge(nodeRef));
+    assert(getRoot(primaryIndex) == primaryIndex);
+    if (forbiddenIndices.find(primaryIndex) == forbiddenIndices.end() and getIndexedRepresentative(nodeRef, primaryIndex) != root) {
+        makeIndexedWeakRepresentative(nodeRef);
+        node.secondaryEdge = root;
+        node.secondaryStore = store;
+    }
+    forbiddenIndices.insert(primaryIndex);
+    mergeSecondary(node.primaryEdge, root, store, std::move(forbiddenIndices));
+}
+BLOCK
+cat > "${blocks}/array_merge.new" <<'BLOCK'
+void ArraySolver::mergeSecondary(NodeRef nodeRef, NodeRef root, ERef store, std::unordered_set<ERef,ERefHash> && forbiddenIndices) {  /* zusmt: patch rule 23 -- a loop */
+    while (nodeRef != root) {
+        ArrayNode & node = getNode(nodeRef);
+        ERef primaryIndex = getRoot(getIndexOfPrimaryEdge(nodeRef));
+        assert(getRoot(primaryIndex) == primaryIndex);
+        if (forbiddenIndices.find(primaryIndex) == forbiddenIndices.end() and getIndexedRepresentative(nodeRef, primaryIndex) != root) {
+            makeIndexedWeakRepresentative(nodeRef);
+            node.secondaryEdge = root;
+            node.secondaryStore = store;
+        }
+        forbiddenIndices.insert(primaryIndex);
+        nodeRef = node.primaryEdge;
+    }
+}
+BLOCK
+replace_block tsolvers/arraysolver/ArraySolver.cc \
+  'void ArraySolver::mergeSecondary(NodeRef nodeRef, NodeRef root, ERef store, std::unordered_set<ERef,ERefHash> && forbiddenIndices) {' '}' \
+  array_merge 'ArraySolver::mergeSecondary(): a loop'
+cat > "${blocks}/array_indexed_rep.old" <<'BLOCK'
+    NodeRef getIndexedRepresentative(NodeRef nodeRef, ERef index) const {
+        ArrayNode const & node = getNode(nodeRef);
+        if (node.primaryEdge == NodeRef_Undef) { return nodeRef; }
+        if (getRoot(getIndexOfPrimaryEdge(nodeRef)) != index) { return getIndexedRepresentative(node.primaryEdge, index); }
+        if (node.secondaryEdge == NodeRef_Undef) { return nodeRef; }
+        return getIndexedRepresentative(node.secondaryEdge, index);
+    }
+BLOCK
+cat > "${blocks}/array_indexed_rep.new" <<'BLOCK'
+    NodeRef getIndexedRepresentative(NodeRef nodeRef, ERef index) const {  /* zusmt: patch rule 23 -- a loop */
+        while (true) {
+            ArrayNode const & node = getNode(nodeRef);
+            if (node.primaryEdge == NodeRef_Undef) { return nodeRef; }
+            if (getRoot(getIndexOfPrimaryEdge(nodeRef)) != index) { nodeRef = node.primaryEdge; continue; }
+            if (node.secondaryEdge == NodeRef_Undef) { return nodeRef; }
+            nodeRef = node.secondaryEdge;
+        }
+    }
+BLOCK
+replace_block tsolvers/arraysolver/ArraySolver.h \
+  '    NodeRef getIndexedRepresentative(NodeRef nodeRef, ERef index) const {' '    }' \
+  array_indexed_rep 'ArraySolver::getIndexedRepresentative(): a loop'
+
+# 24. The congruence closure's explanations find a node's root in the
+#    explanation forest with path compression, recursively. A forest's paths
+#    are as long as the order of the merges makes them, and this runs inside
+#    smt_check(). Now it walks to the root and compresses on a second pass,
+#    from the root's end as the recursion did, with no allocation when the
+#    node or its parent is the root.
+cat > "${blocks}/explainer.old" <<'BLOCK'
+ERef Explainer::findAndCompress(ERef x) {
+    // If x is the root, return x
+    if (getEnode(x).getExpRoot() == x) return x;
+    // Recurse
+    ERef exp_root = findAndCompress(getEnode(x).getExpRoot());
+    // Path compression
+    if (exp_root != getEnode(x).getExpRoot()) {
+        getEnode(x).setExpRoot(exp_root);
+        exp_cleanup.push(x);
+    }
+    return exp_root;
+}
+BLOCK
+cat > "${blocks}/explainer.new" <<'BLOCK'
+ERef Explainer::findAndCompress(ERef x) {  /* zusmt: patch rule 24 -- iterative */
+    // If x is the root, return x
+    if (getEnode(x).getExpRoot() == x) return x;
+    // If its parent is, there is nothing to compress
+    if (getEnode(getEnode(x).getExpRoot()).getExpRoot() == getEnode(x).getExpRoot()) return getEnode(x).getExpRoot();
+    // Find the root, then compress the path from the root's end, as the
+    // recursion did on its way back
+    std::vector<ERef> path;
+    ERef exp_root = x;
+    while (getEnode(exp_root).getExpRoot() != exp_root) {
+        path.push_back(exp_root);
+        exp_root = getEnode(exp_root).getExpRoot();
+    }
+    // Path compression
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        if (exp_root != getEnode(*it).getExpRoot()) {
+            getEnode(*it).setExpRoot(exp_root);
+            exp_cleanup.push(*it);
+        }
+    }
+    return exp_root;
+}
+BLOCK
+replace_block tsolvers/egraph/Explainer.cc \
+  'ERef Explainer::findAndCompress(ERef x) {' '}' \
+  explainer 'Explainer::findAndCompress(): iterative'
+
+# 25. The Tseitin transformation reads a top-level clause, or the negation of
+#    a conjunction, straight into the SAT solver. Its two readers recursed
+#    once per nested or (and), which a chain of define-funs nests as deep as
+#    it likes. Preprocessing flattens them first on every path tried (20,000
+#    levels under 1 MB did not reach them), so these are a backstop for a
+#    path that does not. Work lists, pushing children last first so the
+#    literals keep their order.
+cat > "${blocks}/cnf_clause.old" <<'BLOCK'
+void Cnfizer::retrieveClause(PTRef f, vec<Lit> & clause) {
+    assert(isLiteral(f) or logic.isOr(f));
+    if (isLiteral(f)) {
+        clause.push(getOrCreateLiteralFor(f));
+    } else if (logic.isOr(f)) {
+        Pterm const & t = logic.getPterm(f);
+        for (PTRef tr : t) {
+            retrieveClause(tr, clause);
+        }
+    }
+}
+BLOCK
+cat > "${blocks}/cnf_clause.new" <<'BLOCK'
+void Cnfizer::retrieveClause(PTRef f, vec<Lit> & clause) {  /* zusmt: patch rule 25 -- iterative */
+    assert(isLiteral(f) or logic.isOr(f));
+    // A work list in place of the recursion; children are pushed last first,
+    // so the literals come out in the same order
+    vec<PTRef> pending;
+    pending.push(f);
+    while (pending.size() > 0) {
+        PTRef current = pending.last();
+        pending.pop();
+        if (isLiteral(current)) {
+            clause.push(getOrCreateLiteralFor(current));
+        } else if (logic.isOr(current)) {
+            Pterm const & t = logic.getPterm(current);
+            for (int i = t.size() - 1; i >= 0; --i) {
+                pending.push(t[i]);
+            }
+        }
+    }
+}
+BLOCK
+replace_block cnfizers/Cnfizer.cc \
+  'void Cnfizer::retrieveClause(PTRef f, vec<Lit> & clause) {' '}' \
+  cnf_clause 'Cnfizer::retrieveClause(): a work list'
+cat > "${blocks}/cnf_conjuncts.old" <<'BLOCK'
+void Cnfizer::retrieveConjuncts(PTRef f, vec<PTRef> & conjuncts) {
+    assert(isLiteral(f) or logic.isAnd(f));
+    if (isLiteral(f)) {
+        conjuncts.push(f);
+    } else {
+        Pterm const & t = logic.getPterm(f);
+        for (PTRef tr : t) {
+            retrieveConjuncts(tr, conjuncts);
+        }
+    }
+}
+BLOCK
+cat > "${blocks}/cnf_conjuncts.new" <<'BLOCK'
+void Cnfizer::retrieveConjuncts(PTRef f, vec<PTRef> & conjuncts) {  /* zusmt: patch rule 25 -- iterative */
+    assert(isLiteral(f) or logic.isAnd(f));
+    // A work list in place of the recursion; children are pushed last first,
+    // so the conjuncts come out in the same order
+    vec<PTRef> pending;
+    pending.push(f);
+    while (pending.size() > 0) {
+        PTRef current = pending.last();
+        pending.pop();
+        if (isLiteral(current)) {
+            conjuncts.push(current);
+        } else {
+            Pterm const & t = logic.getPterm(current);
+            for (int i = t.size() - 1; i >= 0; --i) {
+                pending.push(t[i]);
+            }
+        }
+    }
+}
+BLOCK
+replace_block cnfizers/Cnfizer.cc \
+  'void Cnfizer::retrieveConjuncts(PTRef f, vec<PTRef> & conjuncts) {' '}' \
+  cnf_conjuncts 'Cnfizer::retrieveConjuncts(): a work list'
+
+# 26. The rest of the recursion that deep input reaches is printing or
+#    interpolating, where an error leaves nothing half done, so rule 18's
+#    guard is enough: printing the syntax tree of a (get-value) term
+#    (printAstTermNode), printing a sort (SStore::printSort, as deep as an
+#    Array sort's text), the interpolant simplifications that
+#    :simplify-interpolants turns on (BoolRewriting.cc), and the UF
+#    interpolator's walks over the congruence graph (Irec, Iprime, Brec and
+#    their Swap twins, which a define-fun chain makes as deep as the chain).
+#    Audited and left alone: ASTNode::print (nothing calls it),
+#    Tableau::normalizeRow (rows are flat sums, so it recurses at most once),
+#    ArithLogic::mkNeg (the same), and the sorts, std::map destructors and
+#    introsorts, which recurse by the logarithm of a size.
+echo "==> the C stack guard on the remaining recursive printers and interpolators"
+for f in sorts/SStore.h simplifiers/BoolRewriting.cc; do
+  grep -q '^#include <r_compat.h>$' "${vendor}/${f}" && continue
+  { printf '#include <r_compat.h>\n'; cat "${vendor}/${f}"; } > "${vendor}/${f}.patched"
+  mv "${vendor}/${f}.patched" "${vendor}/${f}"
+  echo "      ${f}: include r_compat.h for the guard"
+done
+for f in api/Interpret.cc tsolvers/egraph/UFInterpolator.cc; do
+  grep -q '^#include <r_compat.h>$' "${vendor}/${f}" ||
+    { echo "ERROR: ${f} no longer includes r_compat.h (rule 11); rule 26 needs it" >&2; exit 1; }
+done
+patch_exact api/Interpret.cc \
+  's|^void printAstTermNode(ASTNode const & astNode) {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 26 */|' \
+  'printAstTermNode(): check the C stack first'
+patch_exact sorts/SStore.h \
+  's|^    std::string printSort(SRef sr) const {$|&\
+        zusmt::check_stack();  /* zusmt: patch rule 26 */|' \
+  'SStore::printSort(): check the C stack first'
+patch_exact simplifiers/BoolRewriting.cc \
+  '/^PTRef _simplifyUnderAssignment(Logic & logic, PTRef root,$/,/^) {$/s|^) {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 26 */|' \
+  '_simplifyUnderAssignment(): check the C stack first'
+patch_exact simplifiers/BoolRewriting.cc \
+  's|^void walkDFS(PTRef node, std::unordered_set<PTRef, PTRefHash> & visited, std::vector<PTRef>& order, Logic & logic) {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 26 */|' \
+  'walkDFS(): check the C stack first'
+patch_exact simplifiers/BoolRewriting.cc \
+  '/^PTRef simplifyUnderAssignment_Aggressive(PTRef node, Logic & logic, std::unordered_map<PTRef, PTRef, PTRefHash> const & dominators,$/,/^        ) {$/s|^        ) {$|&\
+    zusmt::check_stack();  /* zusmt: patch rule 26 */|' \
+  'simplifyUnderAssignment_Aggressive(): check the C stack first'
+for fn in 'Iprime(const path_t & pi)' 'IprimeSwap(const path_t & pi)' \
+          'Irec(const path_t & p, std::map<path_t, PTRef> & cache)' \
+          'IrecSwap(const path_t & p, std::map<path_t, PTRef> & cache)'; do
+  patch_exact tsolvers/egraph/UFInterpolator.cc \
+    "s|^UFInterpolator::${fn} {\$|&\\
+    zusmt::check_stack();  /* zusmt: patch rule 26 */|" \
+    "UFInterpolator::${fn%%(*}(): check the C stack first"
+done
+for fn in 'Brec(const path_t & p, std::vector<path_t> & b_premise_set, std::set<path_t> & cache)' \
+          'BrecSwap(const path_t & p, std::vector<path_t> & a_premise_set, std::set<path_t> & cache)'; do
+  patch_exact tsolvers/egraph/UFInterpolator.cc \
+    "s|^void UFInterpolator::${fn} {\$|&\\
+    zusmt::check_stack();  /* zusmt: patch rule 26 */|" \
+    "UFInterpolator::${fn%%(*}(): check the C stack first"
+done
+[ "$(grep -c 'zusmt: patch rule 26' "${vendor}/tsolvers/egraph/UFInterpolator.cc")" -eq 6 ] ||
+  { echo "ERROR: rule 26 did not guard all six UFInterpolator walks" >&2; exit 1; }
 
 # A class- or namespace-scope thread_local of non-trivial type is the whole
 # mingw link failure above, and a version bump could reintroduce one in a file

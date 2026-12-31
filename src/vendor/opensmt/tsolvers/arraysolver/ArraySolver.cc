@@ -182,35 +182,50 @@ void ArraySolver::getNewSplits(vec<PTRef> & splits) {
  * Internal methods for manipulating weak equivalence graph
  */
 
-void ArraySolver::makeIndexedWeakRepresentative(NodeRef nodeRef) {
-    ArrayNode & node = getNode(nodeRef);
-    NodeRef secondaryRef = node.secondaryEdge;
-    if (secondaryRef != NodeRef_Undef) {
-        if (getRoot(getIndexOfPrimaryEdge(secondaryRef)) != getRoot(getIndexOfPrimaryEdge(nodeRef))) {
+void ArraySolver::makeIndexedWeakRepresentative(NodeRef nodeRef) {  /* zusmt: patch rule 23 -- iterative */
+    // The recursion followed secondary edges, re-pointing those whose primary
+    // index differs, then inverted each edge it followed on the way back. So:
+    // follow first, then invert from the far end.
+    std::vector<NodeRef> path;
+    NodeRef current = nodeRef;
+    while (true) {
+        ArrayNode & node = getNode(current);
+        NodeRef secondaryRef = node.secondaryEdge;
+        if (secondaryRef == NodeRef_Undef) { break; }
+        if (getRoot(getIndexOfPrimaryEdge(secondaryRef)) != getRoot(getIndexOfPrimaryEdge(current))) {
             node.secondaryEdge = getNode(secondaryRef).primaryEdge;
-            makeIndexedWeakRepresentative(nodeRef);
-        } else {
-            makeIndexedWeakRepresentative(secondaryRef);
-            // invert secondary edge
-            getNode(secondaryRef).secondaryEdge = nodeRef;
-            getNode(secondaryRef).secondaryStore = node.secondaryStore;
-            node.secondaryEdge = NodeRef_Undef;
-            node.secondaryStore = ERef_Undef;
+            continue;
         }
+        path.push_back(current);
+        current = secondaryRef;
+    }
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        ArrayNode & node = getNode(*it);
+        NodeRef secondaryRef = node.secondaryEdge;
+        // invert secondary edge
+        getNode(secondaryRef).secondaryEdge = *it;
+        getNode(secondaryRef).secondaryStore = node.secondaryStore;
+        node.secondaryEdge = NodeRef_Undef;
+        node.secondaryStore = ERef_Undef;
     }
 }
 
-void ArraySolver::makeWeakRepresentative(NodeRef nodeRef) {
-    ArrayNode & node = getNode(nodeRef);
-    NodeRef parentRef = node.primaryEdge;
-    if (parentRef != NodeRef_Undef) {
-        makeWeakRepresentative(parentRef);
+void ArraySolver::makeWeakRepresentative(NodeRef nodeRef) {  /* zusmt: patch rule 23 -- iterative */
+    // The recursion went to the root along primary edges and inverted each
+    // edge on the way back. So: collect the path, then invert from the root.
+    std::vector<NodeRef> path;
+    for (NodeRef current = nodeRef; getNode(current).primaryEdge != NodeRef_Undef; current = getNode(current).primaryEdge) {
+        path.push_back(current);
+    }
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        ArrayNode & node = getNode(*it);
+        NodeRef parentRef = node.primaryEdge;
         // Invert primary edge
-        getNode(parentRef).primaryEdge = nodeRef;
+        getNode(parentRef).primaryEdge = *it;
         getNode(parentRef).primaryStore = node.primaryStore;
         // Make representative for i-weak equivalence class
         // Information about primary store is needed in "makeIndexedWeakRepresentative"!
-        makeIndexedWeakRepresentative(nodeRef);
+        makeIndexedWeakRepresentative(*it);
         node.primaryEdge = NodeRef_Undef;
         node.primaryStore = ERef_Undef;
     }
@@ -233,18 +248,19 @@ void ArraySolver::merge(ERef storeTerm) {
     }
 }
 
-void ArraySolver::mergeSecondary(NodeRef nodeRef, NodeRef root, ERef store, std::unordered_set<ERef,ERefHash> && forbiddenIndices) {
-    if (nodeRef == root) { return; }
-    ArrayNode & node = getNode(nodeRef);
-    ERef primaryIndex = getRoot(getIndexOfPrimaryEdge(nodeRef));
-    assert(getRoot(primaryIndex) == primaryIndex);
-    if (forbiddenIndices.find(primaryIndex) == forbiddenIndices.end() and getIndexedRepresentative(nodeRef, primaryIndex) != root) {
-        makeIndexedWeakRepresentative(nodeRef);
-        node.secondaryEdge = root;
-        node.secondaryStore = store;
+void ArraySolver::mergeSecondary(NodeRef nodeRef, NodeRef root, ERef store, std::unordered_set<ERef,ERefHash> && forbiddenIndices) {  /* zusmt: patch rule 23 -- a loop */
+    while (nodeRef != root) {
+        ArrayNode & node = getNode(nodeRef);
+        ERef primaryIndex = getRoot(getIndexOfPrimaryEdge(nodeRef));
+        assert(getRoot(primaryIndex) == primaryIndex);
+        if (forbiddenIndices.find(primaryIndex) == forbiddenIndices.end() and getIndexedRepresentative(nodeRef, primaryIndex) != root) {
+            makeIndexedWeakRepresentative(nodeRef);
+            node.secondaryEdge = root;
+            node.secondaryStore = store;
+        }
+        forbiddenIndices.insert(primaryIndex);
+        nodeRef = node.primaryEdge;
     }
-    forbiddenIndices.insert(primaryIndex);
-    mergeSecondary(node.primaryEdge, root, store, std::move(forbiddenIndices));
 }
 
 /*

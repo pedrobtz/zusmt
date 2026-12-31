@@ -139,15 +139,17 @@ void pseudo_srand(unsigned int seed);
 // A guard on the C stack for the vendored solver's recursive functions (#93).
 //
 // The parser is iterative, but building a term from the syntax tree
-// (Interpret::parseTerm, sortFromASTNode), reading an s-expression
-// (ConfValue) and printing a term (Logic::printTerm_, Logic::pp) recurse once
-// per level, so a deep enough input overflows the C stack. A fixed depth
-// cannot prevent that: a level costs from about 128 bytes (-O2) to about 4 KB
-// (gcc ASan with LTO), stacks run from 512 KB to 64 MB, and a chain of
-// define-funs builds a term of any depth from text three levels deep. So patch
-// rule 18 has each of those functions call check_stack() first, which
-// measures what is left and throws a classed condition_error, unwinding
-// through every destructor, before the stack runs out.
+// (Interpret::parseTerm, sortFromASTNode) and printing a term
+// (Logic::printTerm_, Logic::pp) recurse once per level, so a deep enough
+// input overflows the C stack. A fixed depth cannot prevent that: a level
+// costs from about 128 bytes (-O2) to about 4 KB (gcc ASan with LTO), stacks
+// run from 512 KB to 64 MB, and a chain of define-funs builds a term of any
+// depth from text three levels deep. So patch rule 18 has each of those
+// functions call check_stack() first, which measures what is left and throws
+// a classed condition_error, unwinding through every destructor, before the
+// stack runs out. Rule 26 does the same for the other printers and the
+// interpolators; the recursion smt_check() and the option values reach is
+// iterative instead (rules 20 to 25, #96).
 //
 // The budget comes from R: Cstack_info() is API, and R_CStackLimit and its
 // relatives are not. Each SMT entry point arms a StackGuard with what is left

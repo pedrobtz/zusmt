@@ -1,3 +1,4 @@
+#include <r_compat.h>
 //
 // Created by Martin Blicha on 20.10.18.
 //
@@ -110,6 +111,7 @@ PTRef _simplifyUnderAssignment(Logic & logic, PTRef root,
                                std::vector<PtLit> assignment,
                                Map<PTRef, PTRef, PTRefHash> & cache
 ) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     if (!logic.isAnd(root) && !logic.isOr(root)) {
         assert(false); // MB: should not be called for anything else
         return root;
@@ -190,6 +192,7 @@ bool contains(C const & container, T el) {
 }
 
 void walkDFS(PTRef node, std::unordered_set<PTRef, PTRefHash> & visited, std::vector<PTRef>& order, Logic & logic) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     visited.insert(node);
     Pterm const & term = logic.getPterm(node);
     for (int i = 0; i < term.size(); ++i) {
@@ -257,6 +260,7 @@ PTRef simplifyUnderAssignment_Aggressive(PTRef node, Logic & logic, std::unorder
         std::unordered_map<PTRef, std::vector<PtLit>, PTRefHash>& assignments,
         std::unordered_map<PTRef, PTRef, PTRefHash> & cache
         ) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     if (!logic.isAnd(node) && !logic.isOr(node)) {
         assert(false); // MB: should not be called for anything else
         return node;

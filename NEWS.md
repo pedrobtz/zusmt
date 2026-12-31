@@ -42,6 +42,12 @@
   the solver usable. This covers terms that only become deep through
   `define-fun`: printing the unsat core of a 20,000-long chain crashed even
   on a normal build.
+* Deep input that the #93 guard missed no longer crashes R (#96).
+  `smt_check()` now decides the `define-fun` chains that crashed it, about
+  100,000 long on an 8 MB C stack and 12,500 on 1 MB. A deep
+  `(get-value)` is refused with `zusmt_input_too_deep`. `(get-option)` and
+  `(get-info)` read back any value up to the nesting cap, where one 2,800
+  levels deep crashed on a 1 MB stack.
 * `sat_limit()` now bounds every solve of `sat_solutions()`, not only the
   first (#63). CaDiCaL forgets limits after each solve, so an enumeration
   under a conflict limit ran its later solves unbounded. Each solve now gets
