@@ -294,3 +294,9 @@ void ccadical_unphase (CCaDiCaL *wrapper, int lit) {
   ((Wrapper *) wrapper)->solver->unphase (lit);
 }
 }
+
+// Added by tools/patches/cadical.sh: the C++ Solver behind a CCaDiCaL handle,
+// for src/zusat_proof.cpp, which connects a proof tracer of its own.
+extern "C" void *zusat_ccadical_solver (CCaDiCaL *ptr) {
+  return ((CaDiCaL::Wrapper *) ptr)->solver;
+}

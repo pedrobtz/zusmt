@@ -15,8 +15,8 @@ CXX_STD = CXX20
 # resolve on their own through the quoted-include rules.
 #
 # There is deliberately no -Ivendor/cadical. CaDiCaL's own includes are
-# relative, and zusat_options.cpp includes "vendor/cadical/internal.hpp", so
-# CaDiCaL's headers
+# relative, and zusat_options.cpp and zusat_proof.cpp include them as
+# "vendor/cadical/...", so CaDiCaL's headers
 # (config.hpp, options.hpp, version.hpp, random.h, ...) stay off OpenSMT's
 # search path.
 #
@@ -151,4 +151,4 @@ OPENSMT_OBJECTS = \
 # <<< generated
 
 OBJECTS = init.o toolchain.o solver.o probe_interrupt.o r_compat.o stack_os.o $(OPENSMT_OBJECTS) \
-          zusat.o zusat_options.o $(CADICAL_OBJECTS)
+          zusat.o zusat_options.o zusat_proof.o $(CADICAL_OBJECTS)

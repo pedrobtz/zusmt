@@ -188,6 +188,31 @@ perl -0777 -pi -e '
   exit 1
 }
 
+# ------------------------------------- ccadical.cpp: the Solver behind it
+# The C API hides the C++ Solver inside a Wrapper defined only in this file,
+# and it has no way to connect a proof tracer of one's own. LRAT proofs need
+# one (src/zusat_proof.cpp, #97): CaDiCaL numbers clauses from a running
+# counter, so an original clause added after a derived one gets an id that
+# is not its position in the CNF, and only a tracer sees which id each
+# original clause got. This appends one accessor and changes nothing else.
+# It refuses to run once upstream defines a function of that name.
+if grep -q 'zusat_ccadical_solver' "$DEST/ccadical.cpp"; then
+  echo "patch-for-r: ccadical.cpp already defines zusat_ccadical_solver" >&2
+  exit 1
+fi
+cat >> "$DEST/ccadical.cpp" <<'ACCESSOR'
+
+// Added by tools/patches/cadical.sh: the C++ Solver behind a CCaDiCaL handle,
+// for src/zusat_proof.cpp, which connects a proof tracer of its own.
+extern "C" void *zusat_ccadical_solver (CCaDiCaL *ptr) {
+  return ((CaDiCaL::Wrapper *) ptr)->solver;
+}
+ACCESSOR
+[ "$(grep -c '^extern "C" void \*zusat_ccadical_solver (CCaDiCaL \*ptr) {$' "$DEST/ccadical.cpp")" -eq 1 ] || {
+  echo "patch-for-r: could not add zusat_ccadical_solver to ccadical.cpp" >&2
+  exit 1
+}
+
 # ------------------------------------------------------------------ guard
 # A substitution that stops matching is how this script fails quietly, so
 # assert the end state instead of trusting the rewrite.

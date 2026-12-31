@@ -177,3 +177,45 @@ refused part-way through a clause leaves the solver unusable (#99).
 
 The refusal is in R. The C entry point still sets them, so the tests can
 reach the state #99's guard protects against.
+
+## LRAT proofs numbered as the CNF
+
+Settled on 31 December 2026 by #97.
+
+An LRAT checker numbers the CNF's clauses 1 to m in file order, and each
+proof step names its antecedents by those numbers. CaDiCaL numbers original
+and derived clauses from one counter. Its DIMACS parser reserves the first
+m ids before anything is derived, but through the API each clause takes the
+next id as it is added, so an original clause added after a derived one (a
+unit that simplified an earlier clause, a solve, a blocking clause from
+`sat_solutions()`) gets an id that is not its position. Such a proof is
+sound, but no checker accepts it against the CNF `write_dimacs()` writes.
+
+So zusmt renumbers. For LRAT, CaDiCaL writes to a scratch file in the
+session's temporary directory, and a proof tracer of the package's own
+(`src/zusat_proof.cpp`) records the id each original clause got. Closing
+the proof, by `sat_close_proof()` or the finalizer, rewrites the scratch
+file into the user's: the k-th original clause becomes k, and a derived
+clause with id d becomes m + d, which keeps derived ids increasing and
+above m. Hints and deletions are mapped the same way, text and binary
+alike. One more fix comes with it: an incremental add can bring back a
+clause CaDiCaL had eliminated, under its old id, after the LRAT file had
+deleted it, so deletions of any clause restored later are dropped.
+Deleting is never needed for a proof to check.
+
+The tracer needs the C++ `Solver`, which the C API keeps inside a wrapper
+defined only in `ccadical.cpp`. A rule in `tools/patches/cadical.sh` appends
+one accessor to that file, `zusat_ccadical_solver()`, and changes nothing
+else. That was preferred to copying the wrapper's layout into our own code,
+which would break silently on a bump, and to replacing the C API with a shim
+of our own.
+
+FRAT is left as CaDiCaL writes it, since it names every original clause as
+it is added. VeriPB is refused with class `zusmt_sat_unsupported_proof`:
+it numbers constraints by position too, and CaDiCaL writes its header line
+only from its DIMACS parser, so through the API no VeriPB checker loads it.
+
+The oracle is an LRAT checker in R (`tests/testthat/helper-sat-lrat.R`),
+independent of CaDiCaL and of the renumbering, that checks every step hint
+by hint against `write_dimacs()` numbering; `lrat-check` from the drat-trim
+repository runs too when it is on the PATH.

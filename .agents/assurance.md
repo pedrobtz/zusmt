@@ -96,7 +96,8 @@ knows the answer:
 | SAT: `sat_fixed()` out | hand-declared answers (a unit, its consequence, NA for a free literal) | tests/testthat/test-sat-controls.R |
 | SAT: DRAT text proof out | drat-trim reports `s VERIFIED`, but it is installed in no workflow, so these tests skip in CI | gap #76 |
 | SAT: DRAT binary proof out | equivalent inputs compared: the binary proof decodes to exactly the text proof's steps, with a CRLF negative control | tests/testthat/test-sat-proof.R |
-| SAT: LRAT proof out | lrat-check or cake_lpr accepts each LRAT proof | gap #77 |
+| SAT: LRAT proof out | an LRAT checker in R, independent of CaDiCaL, checks every step hint by hint against `write_dimacs()` numbering: a unit that simplifies a later clause, adds after a solve, 30 seeded random formulas added in three parts, an enumeration's blocking clauses, text and binary, with CaDiCaL's own numbering and a corrupted hint as negative controls | tests/testthat/test-sat-lrat.R |
+| SAT: LRAT proof out | lrat-check or cake_lpr accepts each LRAT proof; test-sat-lrat.R runs lrat-check when it is on the PATH, and no workflow installs it | gap #77 |
 | SAT: cardinality encodings, R to CNF | brute force: the admitted set equals the expected set for every n in 1 to 5 and k in 0 to n, for at most, at least and exactly, both encodings and auto | tests/testthat/test-sat-cardinality.R |
 | SAT: enumeration, `sat_solutions()` | brute-force model sets (with a constraint), `satisfies_all()` on each model, distinctness, projection counts | tests/testthat/test-sat-enumerate.R, test-sat-soundness.R |
 | SAT: option names in, `sat_option()` | CaDiCaL's own option table (`zusat_option_range`), and a get and set round trip; `factor`, `factorcheck` and `checkfrozen` refused, and a cardinality encoding counted and solved after the refusal | tests/testthat/test-sat-controls.R, test-sat-soundness.R, test-sat-refusal.R |

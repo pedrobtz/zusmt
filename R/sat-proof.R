@@ -53,6 +53,14 @@
 #' A constraint from [sat_constrain()] behaves like an assumption: a
 #' refutation that relies on it refutes the formula plus that clause.
 #'
+#' An LRAT proof names clauses by number, and it numbers them as a checker
+#' numbers a CNF file: the clauses added while tracing, 1 to m, in the order
+#' they were added, so [write_dimacs()] of the same clauses in the same order
+#' is what to give the checker. Derived clauses come after m. CaDiCaL itself
+#' numbers original and derived clauses from one counter, so its own LRAT
+#' for a formula built through the API refers to the wrong clauses; zusmt
+#' writes it to a scratch file and renumbers it when the proof is closed.
+#'
 #' @section Formats:
 #'
 #' \describe{
@@ -68,10 +76,13 @@
 #'
 #' `format` sets CaDiCaL's `lrat` option on every call, so a retry with a
 #' different format gets the format asked for. Other formats CaDiCaL
-#' supports -- FRAT, VeriPB, IDRUP, LIDRUP -- are reachable by setting the
+#' supports -- FRAT, IDRUP, LIDRUP -- are reachable by setting the
 #' corresponding option with [sat_option()] before calling this. CaDiCaL
-#' picks the first one enabled in the order VeriPB, FRAT, LRAT, IDRUP,
-#' LIDRUP, DRAT, so `"veripb"` and `"frat"` take precedence over `format`.
+#' picks the first one enabled in the order FRAT, LRAT, IDRUP, LIDRUP, DRAT,
+#' so `"frat"` takes precedence over `format`. VeriPB is refused, with an
+#' error of class `zusmt_sat_unsupported_proof`: CaDiCaL writes its header
+#' only when it reads the formula itself, so through the API no VeriPB
+#' checker would load the proof.
 #'
 #' If tracing cannot start, for instance because `path` cannot be opened,
 #' the `binary` and `lrat` options are restored to their previous values.
@@ -141,7 +152,10 @@ sat_trace_proof <- function(
   sat_option(solver, "binary", as.integer(binary))
   sat_option(solver, "lrat", as.integer(format == "lrat"))
 
-  .Call(zusat_trace_proof, solver, path.expand(path))
+  # LRAT is written to this scratch file first and rewritten into `path`
+  # when the proof is closed, numbered as the CNF is (#97).
+  scratch <- tempfile("zusmt-lrat-", fileext = ".raw")
+  .Call(zusat_trace_proof, solver, path.expand(path), scratch)
   started <- TRUE
   invisible(solver)
 }

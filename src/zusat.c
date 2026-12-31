@@ -49,6 +49,12 @@ typedef struct {
   unsigned limits_set;    /* bit i: limit_names[i] awaits the next solve */
   int limit_value[6];     /* its value, as given to ccadical_limit */
   int busy;          /* 1 while inside CaDiCaL; left set if it raised (#99) */
+  /* LRAT only (#97): CaDiCaL writes to `raw`, and closing the proof rewrites
+     it into `proof` numbered as the CNF, from the ids `ids` recorded. */
+  FILE *raw;
+  char *raw_path;    /* malloc'd; removed once rewritten */
+  void *ids;         /* zusat_proof.cpp's recorder, connected to the solver */
+  int raw_binary;    /* 1: CaDiCaL writes binary LRAT */
 } zusat_handle;
 
 /* The limits sat_limit() accepts, in the order of limits_set's bits. */
@@ -183,49 +189,91 @@ static void check_proof_owner(const zusat_handle *h) {
    it. The descriptor is pointed at /dev/null first, so the buffer the fork
    copied goes nowhere even if this process later flushes every stream
    (exit() does); then the FILE is closed. Without /dev/null it is left
-   open, unflushed: a leak in a child, not a corrupt proof.
+   open, unflushed: a leak in a child, not a corrupt proof. */
+static void abandon_stream(FILE *f) {
+#if !defined(_WIN32)
+  int sink = open("/dev/null", O_WRONLY);
+  if (sink >= 0) {
+    int redirected = dup2(sink, fileno(f)) >= 0;
+    close(sink);
+    if (redirected)
+      fclose(f);
+  }
+#else
+  (void) f;
+#endif
+}
+
+/* Defined in zusat_proof.cpp. */
+void *zusat_ids_connect(CCaDiCaL *solver);
+void zusat_ids_disconnect(CCaDiCaL *solver, void *ids);
+int zusat_lrat_renumber(void *ids, FILE *raw, FILE *out, int binary);
+
+static void forget_raw(zusat_handle *h) {
+  if (h->ids != NULL)
+    zusat_ids_disconnect(h->solver, h->ids);
+  h->ids = NULL;
+  free(h->raw_path);
+  h->raw_path = NULL;
+  h->raw = NULL;
+}
+
+/* In a foreign process: CaDiCaL's side, then both streams, unwritten. The
+   scratch file is the parent's, so it stays.
 
    CaDiCaL's side must be closed first. Its tracer writes to the FILE until
    then, and releasing the solver does write: ~Internal traces the deletion
    of garbage binary clauses it deferred, skipped only once CaDiCaL's own
    File is closed. Closing that File writes nothing (CaDiCaL does not own
-   the FILE, so it only lets go of it). Closing the FILE here first had the
+   the FILE, so it only lets go of it). Closing the FILE first had the
    release write to a stream already fclose()d, which glibc has freed
    (#98). */
 static void abandon_proof(zusat_handle *h) {
-#if !defined(_WIN32)
-  int sink = open("/dev/null", O_WRONLY);
-  if (sink >= 0) {
-    int redirected = dup2(sink, fileno(h->proof)) >= 0;
-    close(sink);
-    if (redirected)
-      fclose(h->proof);
-  }
-#endif
-  h->proof = NULL;
+  if (h->proof_traced)
+    ccadical_close_proof(h->solver);
   h->proof_traced = 0;
+  if (h->raw != NULL)
+    abandon_stream(h->raw);
+  forget_raw(h);
+  abandon_stream(h->proof);
+  h->proof = NULL;
+}
+
+/* In the owning process: CaDiCaL's side first, so nothing it does later --
+   releasing the solver included -- writes to a stream; then the LRAT
+   rewrite, if there is one; then the files. Returns 0 if the rewrite or
+   closing the file failed. Calls nothing of R's, so the finalizer can use
+   it. */
+static int finish_proof(zusat_handle *h) {
+  if (h->proof_traced)
+    ccadical_close_proof(h->solver);
+  h->proof_traced = 0;
+  int ok = 1;
+  if (h->raw != NULL) {
+    /* No recorder only when tracing failed to start: nothing to rewrite. */
+    ok = h->ids != NULL &&
+         zusat_lrat_renumber(h->ids, h->raw, h->proof, h->raw_binary);
+    fclose(h->raw);
+    remove(h->raw_path);
+  }
+  forget_raw(h);
+  if (fclose(h->proof) != 0)
+    ok = 0;
+  h->proof = NULL;
+  return ok;
 }
 
 static void zusat_finalize(SEXP xptr) {
   zusat_handle *h = (zusat_handle *) R_ExternalPtrAddr(xptr);
   if (h != NULL) {
-    if (h->proof != NULL) {
-      /* CaDiCaL's side first, in every process, so nothing it does later --
-         releasing the solver included -- writes to the FILE. Only if it
-         actually started tracing: close_proof_trace requires a live tracer
-         and would raise from inside a finalizer otherwise. */
-      if (h->proof_traced)
-        ccadical_close_proof(h->solver);
-      h->proof_traced = 0;
-      /* In a fork, no fclose: it would write the parent's buffered steps to
-         the parent's file. */
-      if (proof_foreign(h)) {
-        abandon_proof(h);
-      } else {
-        fclose(h->proof);
-        h->proof = NULL;
-      }
-    }
+    /* In a fork, no fclose: it would write the parent's buffered steps to
+       the parent's file. Either way CaDiCaL's side is closed first, and
+       only if it actually started tracing: close_proof_trace requires a
+       live tracer and would raise from inside a finalizer otherwise. */
+    if (proof_foreign(h))
+      abandon_proof(h);
+    else if (h->proof != NULL)
+      finish_proof(h);
     ccadical_release(h->solver);
     free(h);
     R_ClearExternalPtr(xptr);
@@ -281,10 +329,12 @@ static void check_lits(const int *lits, R_xlen_t n) {
 /* ------------------------------------------------------------------ */
 /* Proof tracing                                                       */
 
-SEXP zusat_trace_proof(SEXP xptr, SEXP path) {
+SEXP zusat_trace_proof(SEXP xptr, SEXP path, SEXP raw_path) {
   zusat_handle *h = handle_from(xptr);
   if (TYPEOF(path) != STRSXP || XLENGTH(path) != 1)
     Rf_error("proof path must be a single string");
+  if (TYPEOF(raw_path) != STRSXP || XLENGTH(raw_path) != 1)
+    Rf_error("scratch path must be a single string");
   if (h->proof != NULL)
     Rf_error("this solver is already tracing a proof");
   /* CaDiCaL requires state CONFIGURING: a proof begun later records only
@@ -294,6 +344,19 @@ SEXP zusat_trace_proof(SEXP xptr, SEXP path) {
   if (!h->configuring)
     Rf_error("start tracing before adding clauses or solving: CaDiCaL can "
              "only trace a complete proof from a freshly created solver");
+
+  /* A VeriPB proof names the formula's constraints by position too, and
+     its header line is written only by CaDiCaL's DIMACS parser, so through
+     the API it comes out with neither (#97). */
+  if (ccadical_get_option(h->solver, "veripb"))
+    sat_condition("zusmt_sat_unsupported_proof",
+                  "a VeriPB proof cannot be traced through the API: CaDiCaL "
+                  "writes its header only when it reads the formula itself. "
+                  "Use \"drat\" or \"lrat\"");
+  /* CaDiCaL picks FRAT over LRAT, and FRAT names every original clause as
+     it is added, so only LRAT is renumbered. */
+  int renumber = ccadical_get_option(h->solver, "lrat") &&
+                 !ccadical_get_option(h->solver, "frat");
 
   const char *file = CHAR(STRING_ELT(path, 0));
   /* "wb", not "w". On Windows text mode rewrites every \n as \r\n, and the
@@ -305,22 +368,46 @@ SEXP zusat_trace_proof(SEXP xptr, SEXP path) {
   FILE *f = fopen(file, "wb");
   if (f == NULL)
     Rf_error("could not open '%s' for writing", file);
+  FILE *raw = NULL;
+  char *raw_copy = NULL;
+  if (renumber) {
+    const char *scratch = CHAR(STRING_ELT(raw_path, 0));
+    raw = fopen(scratch, "w+b");
+    raw_copy = (char *) malloc(strlen(scratch) + 1);
+    if (raw == NULL || raw_copy == NULL) {
+      if (raw != NULL) {
+        fclose(raw);
+        remove(scratch);
+      }
+      free(raw_copy);
+      fclose(f);
+      Rf_error("could not open a scratch file for the LRAT proof");
+    }
+    strcpy(raw_copy, scratch);
+  }
 
   /* Record the handle before handing it over, so ownership is unambiguous
      however this call exits: if ccadical_trace_proof raises, the finalizer
      still closes the file instead of leaking the descriptor. */
   h->proof = f;
+  h->raw = raw;
+  h->raw_path = raw_copy;
+  h->raw_binary = ccadical_get_option(h->solver, "binary") != 0;
   h->proof_traced = 0;
   h->proof_pid = current_pid();
   enter(h);
-  int traced = ccadical_trace_proof(h->solver, f, file);
+  int traced = ccadical_trace_proof(h->solver, renumber ? raw : f, file);
+  if (traced)
+    h->proof_traced = 1;
+  if (traced && renumber)
+    h->ids = zusat_ids_connect(h->solver);
   leave(h);
-  if (!traced) {
-    h->proof = NULL;
-    fclose(f);
-    Rf_error("could not start proof tracing to '%s'", file);
+  if (!traced || (renumber && h->ids == NULL)) {
+    finish_proof(h);
+    if (!traced)
+      Rf_error("could not start proof tracing to '%s'", file);
+    Rf_error("could not allocate the LRAT renumbering for '%s'", file);
   }
-  h->proof_traced = 1;
   return R_NilValue;
 }
 
@@ -330,12 +417,10 @@ SEXP zusat_close_proof(SEXP xptr) {
     Rf_error("this solver is not tracing a proof");
   check_proof_owner(h);
   enter(h);
-  if (h->proof_traced)
-    ccadical_close_proof(h->solver);
+  int ok = finish_proof(h);
   leave(h);
-  fclose(h->proof);
-  h->proof = NULL;
-  h->proof_traced = 0;
+  if (!ok)
+    Rf_error("could not finish writing the proof");
   return R_NilValue;
 }
 

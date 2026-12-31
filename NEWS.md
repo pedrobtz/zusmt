@@ -47,6 +47,15 @@
   variables of its own, which `sat_n_vars()` counted as the caller's, so
   `sat_solve()`, `sat_value()` and `sat_solutions()` aborted, and all three
   options make CaDiCaL refuse literals zusmt accepts.
+* LRAT proofs from `sat_trace_proof(format = "lrat")` now number the clauses
+  as the CNF does, 1 to m in the order they were added, so they check
+  against `write_dimacs()` of the same clauses (#97). CaDiCaL numbered them
+  from a counter it shares with derived clauses, so a clause added after
+  anything was derived (a unit simplifying a later clause, an earlier solve,
+  a blocking clause from `sat_solutions()`) had a different number, and no
+  LRAT checker accepted the proof. A VeriPB proof, which had the same fault
+  and no header line, is refused with an error of class
+  `zusmt_sat_unsupported_proof`.
 * Deep input no longer crashes R by overflowing the C stack (#93). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small, and
   past that `smt_assert()`, `smt_unsat_core()` and the other `smt_*()`
