@@ -86,6 +86,7 @@ knows the answer:
 | SMT: interpolant out, and back in | by definition: A implies I and I and B is unsat, with I re-parsed; degenerate cases give `false`; the checker is OpenSMT itself | tests/testthat/test-interpolant.R |
 | SMT: interpolant out | the same definition checked by z3 | gap #71 |
 | SMT: logic name in | `smt_logics()` is set-equal to the probe list, and QF_BV is refused | tests/testthat/test-logics.R, test-api.R |
+| SAT: R to C, every `zusat_*` entry point | each C check the R layer masks, called directly: wrong type, NA, 0, one past the variable ceiling either way and the ceiling itself, option and limit arguments, a reserve outside 0 to the ceiling, a proof begun after configuring, results with no solve behind them | tests/testthat/test-sat-boundary.R |
 | SAT: DIMACS read, `read_dimacs()` | conformance corpus: 50 upstream CaDiCaL instances with upstream-declared answers (`inst/extdata/cadical/expected.tsv`), read and solved; hand cases (SATLIB trailer, a clause spanning lines) | tests/testthat/test-sat-corpus.R, test-sat-dimacs.R, test-sat-soundness.R |
 | SAT: DIMACS read, `read_dimacs()` | the corpus test fails, rather than skips, when the corpus is missing | gap #73 |
 | SAT: DIMACS write, `write_dimacs()` | round trip through the package's own reader | tests/testthat/test-sat-dimacs.R |
