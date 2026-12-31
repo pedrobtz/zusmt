@@ -93,6 +93,24 @@ out every model found. That is occasionally what you want and usually not,
 so pass the formula instead when the solver is still needed.
 }
 
+\section{Interrupted enumerations}{
+
+
+An enumeration stopped part-way, by an interrupt, a \code{\link[=setTimeLimit]{setTimeLimit()}} or
+any other error, has already blocked the models it found. So they leave
+with the error, as its \code{solutions} field: a \link{zusmt_sat_solutions} object
+with \code{complete} \code{FALSE}. An interrupt arrives as an error of class
+\code{zusmt_sat_interrupted}; other errors keep their class. Every model the
+solver has blocked is among them, and the last may not have been blocked
+yet, so enumerating again from the solver finds the rest:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{first <- tryCatch(sat_solutions(s, limit = Inf), error = function(e) e)
+rest <- sat_solutions(s, limit = Inf)
+}\if{html}{\out{</div>}}
+
+The \code{constraint} is not left pending on the solver.
+}
+
 \examples{
 # three ways to satisfy (x1 OR x2)
 sols <- sat_solutions(list(c(1, 2)))

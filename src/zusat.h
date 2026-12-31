@@ -20,7 +20,8 @@
 
 SEXP zusat_solver_new(SEXP state);
 SEXP zusat_add_clauses(SEXP xptr, SEXP clauses, SEXP aux);
-SEXP zusat_solve(SEXP xptr, SEXP assumptions);
+SEXP zusat_solve(SEXP xptr, SEXP assumptions, SEXP constraint,
+                 SEXP limits);
 SEXP zusat_value(SEXP xptr, SEXP vars);
 SEXP zusat_failed(SEXP xptr, SEXP assumptions);
 SEXP zusat_set_option(SEXP xptr, SEXP name, SEXP value);

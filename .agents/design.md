@@ -239,3 +239,27 @@ first and rolling back on an error, was not taken: CaDiCaL cannot remove an
 original clause, so there would be nothing to roll back to. A batch of
 millions of clauses is not interruptible while it is added, which is the
 price; each clause costs a few CaDiCaL calls, so it is seconds at most.
+
+## An enumeration under an interrupt
+
+Settled on 31 December 2026 by #104.
+
+`sat_solutions()` blocks each model in the solver as it finds it, and a
+blocking clause cannot be taken back. The issue offered blocking under an
+activation literal dropped on exit instead, which would make blocking
+temporary, against what the help page promises for a solver, and would put
+an extra variable into every enumeration. So the conservative call is the
+other one: the models leave with the error. An interrupt is turned into an
+error of class `zusmt_sat_interrupted`, and any error, a `setTimeLimit()`
+included, gets the models found so far as its `solutions`, a
+`zusmt_sat_solutions` with `complete` `FALSE` and `stopped`
+`"interrupted"`. That is the documented terminal state: every model the
+solver has blocked is in `solutions`, the last one possibly not yet blocked,
+and the solver stays usable, so a second enumeration finds exactly the rest.
+`sat_solve()` and `sat_simplify()` raise the same class when interrupted
+inside CaDiCaL.
+
+The enumeration's `constraint` and limits now go in the solve's own
+`.Call`, rather than being set by one call and consumed by the next, so an
+interrupt between the two can no longer leave the constraint pending for
+the caller's next solve.

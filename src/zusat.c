@@ -518,7 +518,12 @@ SEXP zusat_add_clauses(SEXP xptr, SEXP clauses, SEXP aux) {
 /* ------------------------------------------------------------------ */
 /* Solving                                                             */
 
-SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
+/* `constraint` (NULL or a clause) and `limits` (NULL or a named integer
+   vector of sat_limit() values) are applied to this solve only, in the same
+   call, so an interrupt cannot land between setting them and the solve that
+   consumes them and leave them pending for the caller's next solve (#104).
+   sat_solutions() passes them; sat_solve() passes NULL. */
+SEXP zusat_solve(SEXP xptr, SEXP assumptions, SEXP constraint, SEXP limits) {
   zusat_handle *h = handle_from(xptr);
 
   if (TYPEOF(assumptions) != INTSXP)
@@ -526,10 +531,44 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
   R_xlen_t na = XLENGTH(assumptions);
   const int *ap = INTEGER(assumptions);
   check_lits(ap, na);
+  if (constraint != R_NilValue) {
+    if (TYPEOF(constraint) != INTSXP)
+      Rf_error("constraint must be an integer vector");
+    check_lits(INTEGER(constraint), XLENGTH(constraint));
+  }
+  R_xlen_t nl = 0;
+  if (limits != R_NilValue) {
+    if (TYPEOF(limits) != INTSXP)
+      Rf_error("limits must be a named integer vector");
+    nl = XLENGTH(limits);
+    SEXP names = Rf_getAttrib(limits, R_NamesSymbol);
+    if (nl > 0 && TYPEOF(names) != STRSXP)
+      Rf_error("limits must be a named integer vector");
+    for (R_xlen_t i = 0; i < nl; i++) {
+      int known = 0;
+      for (int j = 0; j < 6; j++)
+        known |= strcmp(CHAR(STRING_ELT(names, i)), limit_names[j]) == 0;
+      if (!known || INTEGER(limits)[i] == NA_INTEGER)
+        Rf_error("limits must be a named integer vector");
+    }
+  }
   check_proof_owner(h);
 
   invalidate(h);
   enter(h);
+  if (nl > 0) {
+    SEXP names = Rf_getAttrib(limits, R_NamesSymbol);
+    for (R_xlen_t i = 0; i < nl; i++)
+      ccadical_limit(h->solver, CHAR(STRING_ELT(names, i)),
+                     INTEGER(limits)[i]);
+  }
+  if (constraint != R_NilValue) {
+    R_xlen_t nc = XLENGTH(constraint);
+    const int *cp = INTEGER(constraint);
+    for (R_xlen_t i = 0; i < nc; i++)
+      ccadical_constrain(h->solver, cp[i]);
+    ccadical_constrain(h->solver, 0);
+  }
   for (R_xlen_t i = 0; i < na; i++)
     ccadical_assume(h->solver, ap[i]);
 
@@ -545,7 +584,7 @@ SEXP zusat_solve(SEXP xptr, SEXP assumptions) {
 
   if (h->interrupted) {
     /* CaDiCaL has unwound cleanly; now it is safe to longjmp. */
-    Rf_error("solve interrupted");
+    sat_condition("zusmt_sat_interrupted", "solve interrupted");
   }
 
   h->last_status = res;
@@ -802,7 +841,7 @@ SEXP zusat_simplify(SEXP xptr) {
   h->limits_set = 0;
 
   if (h->interrupted)
-    Rf_error("simplify interrupted");
+    sat_condition("zusmt_sat_interrupted", "simplify interrupted");
 
   h->last_status = res;
   h->concludable = 1;

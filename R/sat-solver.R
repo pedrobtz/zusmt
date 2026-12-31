@@ -291,13 +291,19 @@ sat_solve <- function(x, assumptions = integer(), ...) {
   UseMethod("sat_solve")
 }
 
+# One solve, as its status. `constraint` and `limits` bind this solve only,
+# and go in its .Call so nothing is left pending if it is stopped (#104).
+solve_status <- function(x, assumptions, constraint = NULL, limits = NULL) {
+  .Call(zusat_solve, x, assumptions, constraint, limits)
+}
+
 #' @rdname sat_solve
 #' @export
 sat_solve.zusmt_sat_solver <- function(x, assumptions = integer(), ...) {
   assumptions <- as_literals(assumptions, "assumptions")
   check_not_aux(x, assumptions, "assumptions")
   started <- proc.time()[["elapsed"]]
-  status <- .Call(zusat_solve, x, assumptions)
+  status <- solve_status(x, assumptions)
   elapsed <- proc.time()[["elapsed"]] - started
 
   new_solution(

@@ -62,6 +62,15 @@
   one call each, so a stop between two left part of a constraint added and
   its auxiliary variables unrecorded, and a later `sat_add()` could use
   them. A batch and its auxiliary range now go in one call.
+* An interrupted `sat_solutions()` no longer loses the models it found
+  (#104). They were blocked in the solver as they were found but returned
+  only at the end, so enumerating again after an interrupt missed them and
+  still reported the enumeration complete. An interrupt, a `setTimeLimit()`
+  or any other error now carries the models found as the condition's
+  `solutions`, marked incomplete; an interrupt arrives as an error of class
+  `zusmt_sat_interrupted`, as does one inside `sat_solve()` or
+  `sat_simplify()`. A `constraint` given to the enumeration is no longer
+  left pending on the solver by an interrupt.
 * Deep input no longer crashes R by overflowing the C stack (#93). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small, and
   past that `smt_assert()`, `smt_unsat_core()` and the other `smt_*()`

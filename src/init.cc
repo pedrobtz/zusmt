@@ -53,7 +53,7 @@ static R_CallMethodDef const CallEntries[] = {
     // SAT (CaDiCaL)
     {"zusat_solver_new", (DL_FUNC) &zusat_solver_new, 1},
     {"zusat_add_clauses", (DL_FUNC) &zusat_add_clauses, 3},
-    {"zusat_solve", (DL_FUNC) &zusat_solve, 2},
+    {"zusat_solve", (DL_FUNC) &zusat_solve, 4},
     {"zusat_value", (DL_FUNC) &zusat_value, 2},
     {"zusat_failed", (DL_FUNC) &zusat_failed, 2},
     {"zusat_set_option", (DL_FUNC) &zusat_set_option, 3},

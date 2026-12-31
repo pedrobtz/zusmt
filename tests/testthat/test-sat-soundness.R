@@ -75,15 +75,11 @@ test_that("a resource-limited enumeration is not reported complete", {
 
 test_that("an unknown solve after some models leaves the enumeration incomplete", {
   calls <- 0L
-  real <- sat_solve
-  local_mocked_bindings(sat_solve = function(x, ...) {
+  real <- solve_status
+  local_mocked_bindings(solve_status = function(x, ...) {
     calls <<- calls + 1L
     if (calls == 3L) {
-      return(structure(
-        data.frame(variable = integer(), value = logical()),
-        class = c("zusmt_sat_solution", "data.frame"),
-        status = "unknown"
-      ))
+      return("unknown")
     }
     real(x, ...)
   })
