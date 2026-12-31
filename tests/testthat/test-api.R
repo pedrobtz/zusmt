@@ -500,3 +500,4 @@ test_that("a re-declared constant appears once in the model", {
   expect_identical(smt_check(s), "sat")
   expect_identical(names(smt_model(s)), "x")
 })
+# trial b
