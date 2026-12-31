@@ -5,20 +5,31 @@
 #
 # A limit reached while CaDiCaL polls has R print the error itself, before
 # the package turns it into its own, so that output is captured.
+#
+# A limit can also expire inside a long .Call, which has no check, and then
+# land at the first check after `code` has returned: in the `finally` that
+# lifts the limit, or in capture.output() unwinding. That error is outside
+# the inner handler, and it escaped the test on the ASan and UBSan legs. The
+# outer tryCatch() takes it, and the result stays NULL, since `code` ran to
+# the end. R lifts a limit when it raises it, so it cannot land twice.
 catch_time_limit <- function(seconds, code) {
   result <- NULL
-  utils::capture.output(
-    result <- tryCatch(
-      {
-        setTimeLimit(elapsed = seconds, transient = TRUE)
-        force(code)
-        NULL
-      },
-      error = function(e) e,
-      finally = setTimeLimit(elapsed = Inf)
+  tryCatch(
+    utils::capture.output(
+      result <- tryCatch(
+        {
+          setTimeLimit(elapsed = seconds, transient = TRUE)
+          force(code)
+          NULL
+        },
+        error = function(e) e,
+        finally = setTimeLimit(elapsed = Inf)
+      ),
+      type = "message"
     ),
-    type = "message"
+    error = function(e) NULL
   )
+  setTimeLimit(elapsed = Inf)
   result
 }
 
