@@ -144,17 +144,15 @@ aux_floor <- function(solver, literals) {
 
 # Validate the user's literals, then commit a whole encoding at once. Every
 # clause is built and checked before the first is added, so a failure leaves
-# the solver as it was rather than holding half a constraint.
+# the solver as it was rather than holding half a constraint. The clauses and
+# the auxiliary range go in one .Call, so an interrupt cannot separate them.
 add_cardinality <- function(solver, literals, encode) {
   check_not_aux(solver, literals, "literals")
   floor <- aux_floor(solver, literals)
   enc <- encode(floor)
   clauses <- lapply(enc$clauses, as_literals, arg = "literals")
-  add_clauses(solver, clauses)
-  if (enc$top > floor) {
-    record_aux(solver, floor + 1L, enc$top)
-  }
-  invisible(solver)
+  aux <- if (enc$top > floor) with_aux(solver, floor + 1L, enc$top)
+  add_clauses(solver, clauses, aux)
 }
 
 #' Cardinality constraints
@@ -194,7 +192,7 @@ add_cardinality <- function(solver, literals, encode) {
 #'
 #' A constraint is added whole or not at all: if it cannot be encoded, for
 #' instance because its auxiliaries would pass the maximum variable index,
-#' nothing is added.
+#' or the call is interrupted, nothing is added.
 #'
 #'
 #' @section Choosing an encoding:

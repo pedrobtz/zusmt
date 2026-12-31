@@ -19,8 +19,9 @@
 #include <Rinternals.h>
 
 SEXP zusat_solver_new(SEXP state);
-SEXP zusat_add_clause(SEXP xptr, SEXP lits);
-SEXP zusat_solve(SEXP xptr, SEXP assumptions);
+SEXP zusat_add_clauses(SEXP xptr, SEXP clauses, SEXP aux);
+SEXP zusat_solve(SEXP xptr, SEXP assumptions, SEXP constraint,
+                 SEXP limits);
 SEXP zusat_value(SEXP xptr, SEXP vars);
 SEXP zusat_failed(SEXP xptr, SEXP assumptions);
 SEXP zusat_set_option(SEXP xptr, SEXP name, SEXP value);
@@ -32,7 +33,7 @@ SEXP zusat_constrain(SEXP xptr, SEXP lits);
 SEXP zusat_constraint_failed(SEXP xptr);
 SEXP zusat_fixed(SEXP xptr, SEXP lits);
 SEXP zusat_simplify(SEXP xptr);
-SEXP zusat_trace_proof(SEXP xptr, SEXP path);
+SEXP zusat_trace_proof(SEXP xptr, SEXP path, SEXP raw_path);
 SEXP zusat_close_proof(SEXP xptr);
 SEXP zusat_tracing_proof(SEXP xptr);
 SEXP zusat_conclude(SEXP xptr);
@@ -44,5 +45,7 @@ SEXP zusat_option_bounds(SEXP name);
 SEXP zusat_constraint_pending(SEXP xptr);
 SEXP zusat_reserve(SEXP xptr, SEXP n);
 SEXP zusat_limits_pending(SEXP xptr);
+SEXP zusat_limits_take(SEXP xptr);
+SEXP zusat_usable(SEXP xptr);
 
 #endif /* ZUSAT_H */

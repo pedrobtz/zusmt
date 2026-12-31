@@ -198,6 +198,24 @@ rule walk.hpp 1 's/(struct ClausePtr \{\n      )bool binary : 1;/${1}uintptr_t b
 rule walk.hpp 1 's/(struct TaggedBinary \{\n      )bool binary : 1;/${1}unsigned binary : 1;/' \
   'TaggedBinary::binary'
 
+# ------------------------------------- ccadical.cpp: the Solver behind it
+# The C API hides the C++ Solver inside a Wrapper defined only in this file,
+# and it has no way to connect a proof tracer of one's own. LRAT proofs need
+# one (src/zusat_proof.cpp, #97): CaDiCaL numbers clauses from a running
+# counter, so an original clause added after a derived one gets an id that
+# is not its position in the CNF, and only a tracer sees which id each
+# original clause got. This appends one accessor and changes nothing else.
+# It refuses to run once upstream defines a function of that name.
+if grep -q 'zusat_ccadical_solver' "$DEST/ccadical.cpp"; then
+  echo "patch-for-r: ccadical.cpp already defines zusat_ccadical_solver" >&2
+  exit 1
+fi
+# The accessor goes after the file's last line, the brace that closes its
+# extern "C" block; anchoring on that brace at the end of the file makes the
+# rule match exactly once, so rule () asserts it as it does the others.
+rule ccadical.cpp 1 's|\n\}\n\z|\n}\n\n// Added by tools/patches/cadical.sh: the C++ Solver behind a CCaDiCaL handle,\n// for src/zusat_proof.cpp, which connects a proof tracer of its own.\nextern "C" void *zusat_ccadical_solver (CCaDiCaL *ptr) {\n  return ((CaDiCaL::Wrapper *) ptr)->solver;\n}\n|' \
+  'zusat_ccadical_solver() appended to ccadical.cpp'
+
 # ------------------------------------------------------------------ guard
 # A substitution that stops matching is how this script fails quietly, so
 # assert the end state instead of trusting the rewrite.

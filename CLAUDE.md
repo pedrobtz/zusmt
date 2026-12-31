@@ -174,7 +174,7 @@ different results, and have different extras (enumeration, cardinality and DRAT 
 against interpolants and theories). Do not merge them behind one handle.
 
 Layout: `R/sat-*.R`, `tests/testthat/test-sat-*.R` and `helper-sat-*.R`, `src/zusat.c`,
-`src/zusat.h`, `src/zusat_options.cpp`, and the vendored tree in `src/vendor/cadical/`. The `.Call` names (`zusat_*`), the C prefix and the `ZUSAT_*` macros are
+`src/zusat.h`, `src/zusat_options.cpp`, `src/zusat_proof.cpp` (LRAT renumbering, #97), and the vendored tree in `src/vendor/cadical/`. The `.Call` names (`zusat_*`), the C prefix and the `ZUSAT_*` macros are
 internal and keep `zusat`'s names. None clashes with this package's `C_*` routines, and both sets
 are registered in `src/init.cc`.
 
@@ -254,11 +254,13 @@ a set of substitutions, as OpenSMT's `tools/patches/opensmt.sh` is. It reroutes 
 `Rprintf`/`REprintf`, its `abort()`/`exit()` to `Rf_error` through `ZUSAT_FATAL`, makes
 `File::read_pipe` fail instead of calling `popen` (and `File::close` call `fclose` where it called
 `pclose`), so no subprocess call is compiled, adds the `<time.h>` that `resources.cpp` needs for
-`CLOCK_MONOTONIC` under libc++ (the `clang23` leg), and fixes `walk.hpp`'s 8-byte `ClauseOrBinary` for
-64-bit Windows (an LLP64 test and MinGW's MSVC bit-field layout broke its `static_assert`). Each rule goes
+`CLOCK_MONOTONIC` under libc++ (the `clang23` leg), fixes `walk.hpp`'s 8-byte `ClauseOrBinary` for
+64-bit Windows (an LLP64 test and MinGW's MSVC bit-field layout broke its `static_assert`), and appends to
+`ccadical.cpp` an accessor for the C handle's `Solver*`, so `zusat_proof.cpp` can connect a proof tracer
+(#97). Each rule goes
 through the script's `rule` function, which counts what it changed and fails the re-vendor unless that
-is the number expected, so a rule that stops matching cannot pass quietly; the `<time.h>` and
-`walk.hpp` rules also refuse to run once upstream has the line, as the two that `rel-3.1.1` retired
+is the number expected, so a rule that stops matching cannot pass quietly; the `<time.h>`,
+`walk.hpp` and `ccadical.cpp` rules also refuse to run once upstream has the line, as the two that `rel-3.1.1` retired
 did (`#include <tuple>` in `vivify.cpp`, and the `Flags` bits valgrind reported, zusat#30). The closing
 guard asserts the end state: no bare `printf`, `abort`, `exit` or write to a std stream, and no
 `popen`, `pclose`, `fork`, `exec*` or `system` call. Prepending the include keeps each file's final

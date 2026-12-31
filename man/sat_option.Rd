@@ -26,6 +26,13 @@ unknown name is an error rather than a silent no-op.
 \details{
 Each option has a range, and a value outside it is an error. CaDiCaL itself
 would clamp it to the nearest bound without saying so.
+
+Three options cannot be set, and setting one is an error of class
+\code{zusmt_sat_unsupported_option}: \code{"factor"}, \code{"factorcheck"} and
+\code{"checkfrozen"}. \code{"factor"} has CaDiCaL add variables of its own, which
+\code{\link[=sat_n_vars]{sat_n_vars()}} would count as yours and which no later clause may use, and
+it and the other two make CaDiCaL refuse literals that zusmt accepts, which
+leaves the solver unusable. Reading them is allowed.
 }
 \examples{
 s <- sat_solver()

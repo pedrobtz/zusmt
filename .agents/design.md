@@ -153,6 +153,14 @@ write the parent's buffered steps a second time. If `/dev/null` cannot be
 opened, the stream is left open and unflushed, a leak in the child rather
 than a corrupt proof.
 
+CaDiCaL's side of the proof is closed before any of that, in the child as
+in the owner (#98). Releasing the solver writes to the proof: it traces the
+deletion of garbage binary clauses it deferred, and skips that only once its
+own `File` is closed, which writes nothing since CaDiCaL does not own the
+`FILE`. The fork guard as first written closed the `FILE` and then released
+the solver, so the release wrote to a stream already closed, which glibc has
+freed.
+
 This is the owner guard the sibling packages use: mdbx and zuhttp also
 abandon, and refuse to use, what a foreign process inherited. Refusing
 in the child, rather than letting it solve without a proof, keeps the
@@ -186,6 +194,15 @@ as a whole. The handle records each limit as it is set, and
 reaches a limit ends the enumeration with `stopped = "unknown"` and
 `complete = FALSE`, as an `"unknown"` does already. The limits are consumed
 by the enumeration, so the next `sat_solve()` is unbounded.
+
+That holds when no solve runs too (#105, 31 December 2026). With
+`limit = 0`, or an interrupt before the first solve, the limits used to stay
+pending, in the handle and in CaDiCaL, and bounded the caller's next solve.
+`sat_solutions()` now takes them off the solver before its first solve
+(`zusat_limits_take()`, which resets CaDiCaL's limits to the values its own
+`reset_limits()` uses) and hands them to each solve itself. Documenting the
+exception instead was the other option the issue offered; consuming them
+keeps the one rule the help page and this section state.
 
 Per solve, because the documentation says limits last one solve and
 CaDiCaL's limits are themselves per solve. A total budget would need zusmt
@@ -227,3 +244,140 @@ verbosity 2. Linux reads `/proc` and Windows has a stub returning 0. Section 6
 of `tools/patches/opensmt.sh` deletes that branch, so those platforms take the
 stub, and the script's closing guard fails on a `popen` or `fork` call in the
 tree. Only a debugging figure changes, on a code path no R function turns on.
+
+## A SAT solver after CaDiCaL refuses a call
+
+Settled on 31 December 2026 by #99.
+
+CaDiCaL checks its contracts as it goes, and a refusal reaches R as an error
+raised from inside it, which longjmps out of the call. Some of what the call
+did is then left behind: `ccadical_add()` checks each literal as it arrives,
+so the literals before the refused one stay in CaDiCaL's open clause, and
+the next clause added continues it. A solver in that state answers a
+different formula from the one the caller built.
+
+Checking every rule before the first literal is not possible from outside
+CaDiCaL (whether a variable is an extension variable is internal to it), so
+the handle records instead that a call is in progress. Every call into
+CaDiCaL that can change its state sets a flag in the handle before and
+clears it after; a flag still set means the last such call was abandoned.
+Every later use of that handle is refused with class `zusmt_sat_unusable`,
+and `print()` says so. The finalizer still closes the proof file and
+releases the solver. The package's own checks, and its own errors, come
+before the flag is set or after it is cleared, so only a refusal from
+CaDiCaL leaves it set. A solve stopped by an interrupt is not one: the
+terminator returns normally and the error is raised after the flag is
+cleared.
+
+No option the package accepts makes CaDiCaL refuse a literal the package's
+own checks accept: the three that did are refused by `sat_option()` (#102).
+So the flag is a backstop, reached through those options set below
+`sat_option()`, which is how the tests reach it.
+
+## CaDiCaL options that do not fit the API
+
+Settled on 31 December 2026 by #102. The issue offered supporting `factor`
+or refusing it; this is the conservative call.
+
+`sat_option()` refuses to set `factor`, `factorcheck` and `checkfrozen`,
+with class `zusmt_sat_unsupported_option`, and reading them is allowed. A
+sweep of every option at both bounds found only these three misbehaving.
+`factor` (bounded variable addition) adds extension variables above the
+user's. CaDiCaL counts them in `ccadical_vars()`, which is what
+`sat_n_vars()`, the default `vars` and every model read walk, and it refuses
+any literal over them or over a variable not declared first. The package
+numbers variables implicitly, by the literals it sees, and allocates
+cardinality auxiliaries above the highest so far, so supporting `factor`
+would mean declaring every variable before use and reporting user
+variables separately from CaDiCaL's count. `factorcheck = 2` and
+`checkfrozen` make CaDiCaL refuse literals the same way, and a literal
+refused part-way through a clause leaves the solver unusable (#99).
+
+The refusal is in R. The C entry point still sets them, so the tests can
+reach the state #99's guard protects against.
+
+## LRAT proofs numbered as the CNF
+
+Settled on 31 December 2026 by #97.
+
+An LRAT checker numbers the CNF's clauses 1 to m in file order, and each
+proof step names its antecedents by those numbers. CaDiCaL numbers original
+and derived clauses from one counter. Its DIMACS parser reserves the first
+m ids before anything is derived, but through the API each clause takes the
+next id as it is added, so an original clause added after a derived one (a
+unit that simplified an earlier clause, a solve, a blocking clause from
+`sat_solutions()`) gets an id that is not its position. Such a proof is
+sound, but no checker accepts it against the CNF `write_dimacs()` writes.
+
+So zusmt renumbers. For LRAT, CaDiCaL writes to a scratch file in the
+session's temporary directory, and a proof tracer of the package's own
+(`src/zusat_proof.cpp`) records the id each original clause got. Closing
+the proof, by `sat_close_proof()` or the finalizer, rewrites the scratch
+file into the user's: the k-th original clause becomes k, and a derived
+clause with id d becomes m + d, which keeps derived ids increasing and
+above m. Hints and deletions are mapped the same way, text and binary
+alike. One more fix comes with it: an incremental add can bring back a
+clause CaDiCaL had eliminated, under its old id, after the LRAT file had
+deleted it, so deletions of any clause restored later are dropped.
+Deleting is never needed for a proof to check.
+
+The tracer needs the C++ `Solver`, which the C API keeps inside a wrapper
+defined only in `ccadical.cpp`. A rule in `tools/patches/cadical.sh` appends
+one accessor to that file, `zusat_ccadical_solver()`, and changes nothing
+else. That was preferred to copying the wrapper's layout into our own code,
+which would break silently on a bump, and to replacing the C API with a shim
+of our own.
+
+FRAT is left as CaDiCaL writes it, since it names every original clause as
+it is added. VeriPB is refused with class `zusmt_sat_unsupported_proof`:
+it numbers constraints by position too, and CaDiCaL writes its header line
+only from its DIMACS parser, so through the API no VeriPB checker loads it.
+
+The oracle is an LRAT checker in R (`tests/testthat/helper-sat-lrat.R`),
+independent of CaDiCaL and of the renumbering, that checks every step hint
+by hint against `write_dimacs()` numbering; `lrat-check` from the drat-trim
+repository runs too when it is on the PATH.
+
+## A batch add under an interrupt
+
+Settled on 31 December 2026 by #103.
+
+R raises an interrupt, and a `setTimeLimit()` error, only between
+evaluations, never inside a `.Call`. So a batch is atomic if it is one
+`.Call`: `add_clauses()` passes the whole list to `zusat_add_clauses()`,
+which checks every clause first and then adds them all. A cardinality
+encoding passes its auxiliary range in the same call, and the C side binds
+it in the solver's R environment once the clauses are in. `sat_solver()`
+creates that binding, so rebinding it allocates nothing and cannot fail
+between the clauses and the range.
+
+The documented terminal state is the batch whole or not at all, with the
+solver usable either way. The issue's other option, recording the range
+first and rolling back on an error, was not taken: CaDiCaL cannot remove an
+original clause, so there would be nothing to roll back to. A batch of
+millions of clauses is not interruptible while it is added, which is the
+price; each clause costs a few CaDiCaL calls, so it is seconds at most.
+
+## An enumeration under an interrupt
+
+Settled on 31 December 2026 by #104.
+
+`sat_solutions()` blocks each model in the solver as it finds it, and a
+blocking clause cannot be taken back. The issue offered blocking under an
+activation literal dropped on exit instead, which would make blocking
+temporary, against what the help page promises for a solver, and would put
+an extra variable into every enumeration. So the conservative call is the
+other one: the models leave with the error. An interrupt is turned into an
+error of class `zusmt_sat_interrupted`, and any error, a `setTimeLimit()`
+included, gets the models found so far as its `solutions`, a
+`zusmt_sat_solutions` with `complete` `FALSE` and `stopped`
+`"interrupted"`. That is the documented terminal state: every model the
+solver has blocked is in `solutions`, the last one possibly not yet blocked,
+and the solver stays usable, so a second enumeration finds exactly the rest.
+`sat_solve()` and `sat_simplify()` raise the same class when interrupted
+inside CaDiCaL.
+
+The enumeration's `constraint` and limits now go in the solve's own
+`.Call`, rather than being set by one call and consumed by the next, so an
+interrupt between the two can no longer leave the constraint pending for
+the caller's next solve.

@@ -35,6 +35,46 @@
 
 ## Bug fixes
 
+* A SAT solver that CaDiCaL refused a call on part-way through can no longer
+  give a wrong answer (#99). A literal refused in the middle of a clause left
+  the literals before it in CaDiCaL's open clause, so the next `sat_add()`
+  continued that clause and a later solve could report `"sat"` for an
+  unsatisfiable formula. Such a solver is now refused by every later call,
+  with an error of class `zusmt_sat_unusable`.
+* `sat_option()` refuses to set CaDiCaL's `factor`, `factorcheck` and
+  `checkfrozen` options, with an error of class
+  `zusmt_sat_unsupported_option` (#102). Under `factor`, CaDiCaL adds
+  variables of its own, which `sat_n_vars()` counted as the caller's, so
+  `sat_solve()`, `sat_value()` and `sat_solutions()` aborted, and all three
+  options make CaDiCaL refuse literals zusmt accepts.
+* LRAT proofs from `sat_trace_proof(format = "lrat")` now number the clauses
+  as the CNF does, 1 to m in the order they were added, so they check
+  against `write_dimacs()` of the same clauses (#97). CaDiCaL numbered them
+  from a counter it shares with derived clauses, so a clause added after
+  anything was derived (a unit simplifying a later clause, an earlier solve,
+  a blocking clause from `sat_solutions()`) had a different number, and no
+  LRAT checker accepted the proof. A VeriPB proof, which had the same fault
+  and no header line, is refused with an error of class
+  `zusmt_sat_unsupported_proof`.
+* An interrupt or a `setTimeLimit()` error during `sat_add()` of a list, or
+  during `sat_at_most()`, `sat_at_least()` or `sat_exactly()`, now leaves
+  the solver with the whole batch or none of it (#103). The clauses went in
+  one call each, so a stop between two left part of a constraint added and
+  its auxiliary variables unrecorded, and a later `sat_add()` could use
+  them. A batch and its auxiliary range now go in one call.
+* An interrupted `sat_solutions()` no longer loses the models it found
+  (#104). They were blocked in the solver as they were found but returned
+  only at the end, so enumerating again after an interrupt missed them and
+  still reported the enumeration complete. An interrupt, a `setTimeLimit()`
+  or any other error now carries the models found as the condition's
+  `solutions`, marked incomplete; an interrupt arrives as an error of class
+  `zusmt_sat_interrupted`, as does one inside `sat_solve()` or
+  `sat_simplify()`. A `constraint` given to the enumeration is no longer
+  left pending on the solver by an interrupt.
+* `sat_solutions(limit = 0)` now consumes the limits set with `sat_limit()`,
+  as every other enumeration does (#105). Nothing solved, so they stayed
+  pending and bounded the next `sat_solve()`, which could then report
+  `"unknown"` for a formula it would have decided.
 * Deep input no longer crashes R by overflowing the C stack (#93). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small, and
   past that `smt_assert()`, `smt_unsat_core()` and the other `smt_*()`
@@ -81,6 +121,10 @@
   Every rewrite of the bundled CaDiCaL now fails the re-vendor if it matches
   nothing, and a test checks the built object for process-spawning symbols.
   The rewritten files also keep their final newline (#108).
+* A forked child that collects a solver tracing a proof no longer writes to
+  the proof's stream after closing it (#98). Releasing the solver can trace
+  the deletion of clauses CaDiCaL deferred, and the child closed its copy of
+  the stream first, which on glibc is a use of freed memory.
 
 # zusmt 0.1.0
 
