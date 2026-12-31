@@ -10,7 +10,7 @@ tree:     src/vendor/opensmt
 upstream: https://github.com/usi-verification-and-security/opensmt.git
 tag:      v2.9.2
 commit:   34bc1b8870784a12d8e5812e1c99aacad96211c4
-licence:  LICENSE.note (MIT, OpenSMT and the MiniSat inside it)
+licence:  src/vendor/opensmt/LICENSE and src/vendor/opensmt/minisat/LICENSE (MIT)
 patches:  tools/patches/opensmt.sh sha256=d801f01a2c30c482590bb3406997a2a0bf03c971dacf73db14cfdb5aed061e48
 files:    tools/vendor/manifest.tsv, tools/vendor/checksums.sha256
 
@@ -18,6 +18,6 @@ tree:     src/vendor/cadical
 upstream: https://github.com/arminbiere/cadical.git
 tag:      rel-3.1.1
 commit:   601d873c26b9061c6f35a5a39d59a18ed175010e
-licence:  inst/CADICAL_LICENSE (MIT)
+licence:  src/vendor/cadical/LICENSE (MIT)
 patches:  tools/patches/cadical.sh sha256=a7ed87672951a33cf6ef3452b81f7ad11d7b76c8be995898a4b940cd00ae7a3d
 files:    tools/vendor/cadical/manifest.tsv, tools/vendor/cadical/checksums.sha256

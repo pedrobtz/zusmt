@@ -299,8 +299,8 @@ change, `devtools::clean_dll()` first. `R CMD INSTALL --preclean .` is the relia
   toolchain (`Makevars`/`Makevars.win`), not the upstream CMake build. Vendored code is compiled by
   listing its sources, not by invoking CMake at install time; no network access during install.
 - **Keep vendored code unmodified where possible.** Vendored code lives under `src/vendor/`, with
-  the upstream licence and a record of the imported version and commit (`LICENSE.note`,
-  `src/vendor/PROVENANCE`), and add it to `.Rbuildignore` only if it must not
+  the upstream licence and a record of the imported version and commit (`src/vendor/<lib>/LICENSE`,
+  `inst/COPYRIGHTS`, `src/vendor/PROVENANCE`), and add it to `.Rbuildignore` only if it must not
   ship. Local patches should be few, documented, and reapplicable when the vendored version bumps.
 - **External dependencies are the hard part.** OpenSMT needs C++17 and GMP; anything not bundled must
   be discoverable via `configure`/`configure.win` and declared in `SystemRequirements:` in DESCRIPTION.

@@ -1,2 +1,2 @@
-name	repo	ref	commit	version	dest
-cadical	https://github.com/arminbiere/cadical.git	rel-3.1.1	601d873c26b9061c6f35a5a39d59a18ed175010e	3.1.1	src/vendor/cadical
+name	repo	ref	commit	version	dest	licence
+cadical	https://github.com/arminbiere/cadical.git	rel-3.1.1	601d873c26b9061c6f35a5a39d59a18ed175010e	3.1.1	src/vendor/cadical	src/vendor/cadical/LICENSE

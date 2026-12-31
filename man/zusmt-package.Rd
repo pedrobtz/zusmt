@@ -91,7 +91,7 @@ Authors:
 
 Other contributors:
 \itemize{
-  \item OpenSMT authors (bundled OpenSMT sources; see LICENSE.note) [contributor, copyright holder]
+  \item OpenSMT authors (bundled OpenSMT sources; see inst/COPYRIGHTS) [contributor, copyright holder]
   \item Armin Biere (Author of the bundled CaDiCaL solver) [copyright holder]
   \item Mathias Fleury (Author of the bundled CaDiCaL solver) [copyright holder]
   \item Katalin Fazekas (Author of the bundled CaDiCaL solver) [copyright holder]

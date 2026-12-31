@@ -28,7 +28,7 @@ cp "$TMP"/cadical/src/*.cpp "$TMP"/cadical/src/*.hpp \
 #   ipasir.cpp                -> IPASIR symbols we do not want in the .so
 rm -f "$DEST/cadical.cpp" "$DEST/mobical.cpp" "$DEST/ipasir.cpp" "$DEST/ipasir.h"
 
-cp "$TMP/cadical/LICENSE" "$PKG_ROOT/inst/CADICAL_LICENSE"
+cp "$TMP/cadical/LICENSE" "$DEST/LICENSE"
 
 # ---------------------------------------------------------------- test corpus
 # CaDiCaL's own regression instances, used by tests/testthat/test-sat-corpus.R.
@@ -137,9 +137,9 @@ CHECKSUMS="$PKG_ROOT/tools/vendor/cadical/checksums.sha256"
 mkdir -p "$PKG_ROOT/tools/vendor/cadical"
 
 {
-  printf 'name\trepo\tref\tcommit\tversion\tdest\n'
-  printf 'cadical\t%s\t%s\t%s\t%s\t%s\n' \
-    "$REPO" "$REF" "$COMMIT" "$VERSION" "src/vendor/cadical"
+  printf 'name\trepo\tref\tcommit\tversion\tdest\tlicence\n'
+  printf 'cadical\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$REPO" "$REF" "$COMMIT" "$VERSION" "src/vendor/cadical" "src/vendor/cadical/LICENSE"
 } > "$MANIFEST"
 
 # Checksums are recorded over paths relative to the package root and sorted,
