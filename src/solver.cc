@@ -203,12 +203,23 @@ constexpr int kMaxNesting = 10000;
 // One pass over the text, counting parentheses outside string literals,
 // quoted symbols and comments -- the places where a parenthesis is not
 // structure. Done before parsing, so nothing has been built yet to unwind.
+//
+// It reads them as the vendored lexer does (smt2newlexer.ll), not as SMT-LIB
+// 2.6 says, because the lexer decides what is structure (#101). In a string,
+// \" and \\ are escapes and any other backslash is itself (patch rule 27); a
+// doubled "" ends the string and starts another, which leaves the count where
+// 2.6's escaped quote would. A quoted symbol ends at the next |, and a
+// comment at the end of the line.
 void check_nesting(std::string const & script) {
     int depth = 0;
     enum { code, string_literal, quoted_symbol, comment } state = code;
-    for (char const c : script) {
+    for (std::size_t i = 0; i < script.size(); ++i) {
+        char const c = script[i];
         switch (state) {
-        case string_literal: if (c == '"') state = code; break;  // "" re-enters at once
+        case string_literal:
+            if (c == '"') state = code;  // "" re-enters at once
+            else if (c == '\\' && i + 1 < script.size() && (script[i + 1] == '"' || script[i + 1] == '\\')) ++i;
+            break;
         case quoted_symbol: if (c == '|') state = code; break;
         case comment: if (c == '\n') state = code; break;
         case code:

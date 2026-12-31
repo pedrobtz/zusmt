@@ -296,6 +296,57 @@ test_that("the nesting cap is exact: limit - 1 and limit run, limit + 1 is refus
   expect_identical(smt_check(s), "sat")
 })
 
+test_that("the nesting cap reads strings as the lexer does, \\\" and \\\\ included (#101)", {
+  # The lexer takes \" as an escaped quote and \\ as an escaped backslash;
+  # check_nesting() took both backslashes as plain characters, so it saw a
+  # string end, or begin, where the parser did not.
+  limit <- max_nesting()
+  s <- smt_solver("QF_UF")
+  # A string holding an escaped quote, before and after: the deep input
+  # between them is code, so the cap sees it.
+  escaped <- '(set-info :source "\\"")'
+  expect_silent(smt_assert(s, paste(escaped, nested_info(limit), escaped)))
+  expect_error(smt_assert(s, paste(escaped, nested_info(limit + 1L), escaped)),
+               class = "zusmt_input_too_deep")
+  # Parentheses after an escaped quote are inside the string, not structure.
+  inside <- function(n) sprintf('(set-info :source "\\"%s") (assert x)', strrep("(", n))
+  smt_assert(s, "(declare-const x Bool)")
+  expect_silent(smt_assert(s, inside(limit)))
+  expect_silent(smt_assert(s, inside(limit + 1L)))
+  # Nor do closing ones inside it count against what follows.
+  closing <- sprintf('(set-info :source "\\"%s\\"")', strrep(")", 5000))
+  expect_silent(smt_assert(s, paste(closing, nested_info(limit))))
+  expect_error(smt_assert(s, paste(closing, nested_info(limit + 1L))),
+               class = "zusmt_input_too_deep")
+  # An escaped backslash then an escaped quote: the string still runs on.
+  both <- function(n) sprintf('(set-info :source "\\\\\\"%s") (assert x)', strrep("(", n))
+  expect_silent(smt_assert(s, both(limit + 1L)))
+  # And an escaped backslash before the closing quote ends the string there.
+  ended <- '(set-info :source "a\\\\")'
+  expect_silent(smt_assert(s, paste(ended, nested_info(limit))))
+  expect_error(smt_assert(s, paste(ended, nested_info(limit + 1L))),
+               class = "zusmt_input_too_deep")
+
+  expect_identical(smt_check(s), "sat")
+})
+
+test_that("a lone backslash in a string literal is itself, not a crash (#101)", {
+  # The lexer had no rule for it, so flex's default rule wrote it to a NULL
+  # stream and R crashed (patch rule 27).
+  s <- smt_solver("QF_UF")
+  out <- capture.output(smt_assert(s, '(echo "a\\b")'))
+  expect_identical(out, "a\\b")
+  # It escapes nothing: the parentheses after it are inside the string, and
+  # the string still ends at the next quote.
+  limit <- max_nesting()
+  lone <- sprintf('(set-info :source "\\%s")', strrep("(", limit + 1L))
+  expect_silent(smt_assert(s, lone))
+  expect_error(smt_assert(s, paste('(set-info :source "x\\y")', nested_info(limit + 1L))),
+               class = "zusmt_input_too_deep")
+  smt_assert(s, "(declare-const p Bool) (assert p)")
+  expect_identical(smt_check(s), "sat")
+})
+
 test_that("(not ...) at the nesting cap is answered, or refused under ASan; the solver survives (#93)", {
   # Under gcc ASan a level costs about 4 KB of C stack, and 5,000 levels
   # overflowed a 16 MB stack before the guard (#93). A normal build answers.

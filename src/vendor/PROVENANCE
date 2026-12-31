@@ -11,7 +11,7 @@ upstream: https://github.com/usi-verification-and-security/opensmt.git
 tag:      v2.9.2
 commit:   34bc1b8870784a12d8e5812e1c99aacad96211c4
 licence:  LICENSE.note (MIT, OpenSMT and the MiniSat inside it)
-patches:  tools/patches/opensmt.sh sha256=dac660eb153a3039870b4cb35c73fe167c537d55172f0e7c575861e40b3e2f82
+patches:  tools/patches/opensmt.sh sha256=2dc58960fd4538ca4d27b80533a3887ad1b6e00176dbaa75f5e8578bbef59f16
 files:    tools/vendor/manifest.tsv, tools/vendor/checksums.sha256
 
 tree:     src/vendor/cadical

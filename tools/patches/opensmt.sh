@@ -163,10 +163,10 @@ patch_exact smtsolvers/CoreSMTSolver.cc \
   'fflush(stderr) after a progress line'
 #    flex initialises the reentrant scanner to stdin/stdout. Never read:
 #    Smt2newContext::init_scanner() always calls yyset_in() or
-#    yy_scan_string() and returns -1 when given neither, and the .ll has a
-#    catch-all rule, so ECHO (the only user of yyout) is unreachable.
+#    yy_scan_string() and returns -1 when given neither, and ECHO (the only
+#    user of yyout) no longer writes (rule 27).
 patch_exact parsers/smt2new/smt2newlexer.cc \
-  's/yyin = stdin;/yyin = NULL;  \/* zusmt: set by yyset_in(); never read *\//; s/yyout = stdout;/yyout = NULL;  \/* zusmt: ECHO is unreachable *\//' \
+  's/yyin = stdin;/yyin = NULL;  \/* zusmt: set by yyset_in(); never read *\//; s/yyout = stdout;/yyout = NULL;  \/* zusmt: ECHO does not write (rule 27) *\//' \
   'yyin = stdin / yyout = stdout defaults'
 
 #    A class-scope `thread_local` of non-trivial type does not link on mingw.
@@ -1434,6 +1434,19 @@ for fn in 'Brec(const path_t & p, std::vector<path_t> & b_premise_set, std::set<
 done
 [ "$(grep -c 'zusmt: patch rule 26' "${vendor}/tsolvers/egraph/UFInterpolator.cc")" -eq 6 ] ||
   { echo "ERROR: rule 26 did not guard all six UFInterpolator walks" >&2; exit 1; }
+
+# 27. A lone backslash in a string literal crashed R (#101). The lexer's
+#    string state has rules for \" and \\ but none for a backslash before
+#    anything else, so flex's default rule took it and ECHOed it to yyout,
+#    which the rule above leaves NULL. INITIAL and the quoted-symbol state
+#    match every character, so a string is the only place the default rule
+#    runs. ECHO now puts the text into the string, so "a\b" is the three
+#    characters SMT-LIB 2.6 says it is, and src/solver.cc's check_nesting()
+#    reads strings the same way.
+echo "==> lexer: a lone backslash in a string is itself"
+patch_exact parsers/smt2new/smt2newlexer.cc \
+  's|^#define ECHO do { if (fwrite( yytext, (size_t) yyleng, 1, yyout )) {} } while (0)$|#define ECHO do { for (int zusmt_i = 0; zusmt_i < yyleng; ++zusmt_i) yyextra->insertBuf(yytext[zusmt_i]); } while (0)  /* zusmt: patch rule 27 */|' \
+  'ECHO: into the string being read, not to yyout'
 
 # A class- or namespace-scope thread_local of non-trivial type is the whole
 # mingw link failure above, and a version bump could reintroduce one in a file

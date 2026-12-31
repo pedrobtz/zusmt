@@ -114,6 +114,25 @@ saw it. Both are fixed because nothing else bounds them. The tests that
 do reproduce a crash (`test-deep-input.R`) run a child `Rscript` under
 `ulimit -s 1024`, because the failure ends the process.
 
+## Strings in the nesting count
+
+Decided 2026-12-31, in #101. The issue left the choice open; this is the
+conservative one.
+
+`check_nesting()` follows the vendored lexer, not SMT-LIB 2.6, because the
+lexer decides what the parser sees as structure. In a string the lexer
+takes `\"` as an escaped quote and `\\` as an escaped backslash, which 2.6
+does not; a doubled `""` ends one string and starts the next, which leaves
+the parentheses counted exactly as 2.6's escaped quote would. Making the
+lexer follow 2.6 instead would change what `"say \"hi\""` means to every
+script that relies on it today, so the lexer keeps its escapes.
+
+A backslash before anything else had no lexer rule at all: flex's default
+rule wrote it to `yyout`, which patch rule 5 leaves `NULL`, and R
+crashed. Patch rule 27 makes the lexer keep it in the string, which is what
+2.6 says a backslash is, and the count reads it the same way. Nothing could
+have relied on the old behaviour.
+
 ## A tracing SAT solver in a forked process
 
 Settled on 30 December 2026 by #60.

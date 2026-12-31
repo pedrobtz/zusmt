@@ -48,6 +48,12 @@
   `(get-value)` is refused with `zusmt_input_too_deep`. `(get-option)` and
   `(get-info)` read back any value up to the nesting cap, where one 2,800
   levels deep crashed on a 1 MB stack.
+* The nesting cap now reads string literals as the parser does (#101). A
+  `\"` inside a string is an escaped quote to the parser but ended the
+  string for the cap, so input past 10,000 levels got through after one,
+  and a shallow script with parentheses after one was refused. A lone
+  backslash in a string, as in `(echo "a\b")`, crashed R; it is now an
+  ordinary character, as SMT-LIB 2.6 says.
 * `sat_limit()` now bounds every solve of `sat_solutions()`, not only the
   first (#63). CaDiCaL forgets limits after each solve, so an enumeration
   under a conflict limit ran its later solves unbounded. Each solve now gets
