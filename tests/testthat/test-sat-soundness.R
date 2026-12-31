@@ -328,6 +328,28 @@ test_that("adding a clause invalidates the model", {
   expect_length(sat_value(s, 1:3), 3L)
 })
 
+test_that("sat_reserve() past n_vars after a solve invalidates the model (#116)", {
+  # Declaring variables moves CaDiCaL out of SATISFIED, as adding a clause
+  # does, so the cached answer must go with it.
+  s <- sat_solver(list(c(1, 2)))
+  sat_solve(s)
+  sat_reserve(s, 10)
+  expect_error(sat_value(s, 1:2), "no model available")
+  expect_error(sat_conclude(s), "no solve to conclude")
+
+  u <- sat_solver(list(1))
+  sat_solve(u, assumptions = -1)
+  sat_reserve(u, 10)
+  expect_error(sat_failed(u, -1), "no failed assumptions")
+
+  # The other side: a reserve within the variables the solver has declares
+  # nothing and keeps the model.
+  k <- sat_solver(list(c(1, 2)))
+  sat_solve(k)
+  sat_reserve(k, 2)
+  expect_length(sat_value(k, 1:2), 2L)
+})
+
 test_that("adding a clause invalidates failed assumptions", {
   s <- sat_solver(list(c(1, 2)))
   sat_solve(s, assumptions = c(-1, -2))
