@@ -118,3 +118,29 @@ to charge each solve's work against it, and a limit would then mean one
 thing to `sat_solve()` and another to `sat_solutions()`. Refusing a limit
 before an enumeration, as a pending constraint is refused, would break code
 that sets one today.
+
+## No subprocess code in CaDiCaL
+
+Settled on 31 December 2026 by #107, which the issue's requested change left
+open in one place: with `ZUSAT_NO_PIPES` gone (it guarded a `#ifndef _WIN32`
+that rel-3.1.1 does not have), `File::read_pipe` still `popen()`s a
+decompressor, so the built object links `popen` and `pclose`.
+
+`tools/patches/cadical.sh` now makes `read_pipe` return `0` instead of
+calling `popen`, and `File::close` call `fclose` where it called `pclose`.
+`File::read` already falls back to opening the path itself when `read_pipe`
+fails, so a `.gz` path is read as a plain file, and `close_input` is never
+2, so the `fclose` is unreachable. The package never gives CaDiCaL a path
+(clauses arrive through the API, and `read_dimacs()` parses in R), so no
+behaviour a user can reach changes. The alternative, keeping the call and
+only asserting in CI that it is there, would have shipped code that can run
+a shell command for no use.
+
+Every rule in the script goes through `rule`, which counts the matches and
+fails unless the count is the one expected, and the closing guard greps the
+patched tree for `popen`, `pclose`, `fork`, `exec*` and `system` calls.
+`tests/testthat/test-abi.R` checks the built object itself with `nm`,
+because a rule that matches can still leave a call behind through a header.
+The include the script prepends to a patched file is written with `cat`, not
+command substitution, which had stripped each file's final newline; that
+also removes the `citten.c` rule, which only repaired the damage.

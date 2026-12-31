@@ -30,19 +30,13 @@ CXX_STD = CXX20
 #   NDEBUG     disable assertions (configure sets this unless --check).
 #   QUIET      drop the verbose solver logging machinery.
 #   NTRACING   drop proof-tracing support we do not expose.
-#   NCLOSEFROM use the portable fd-closing loop in file.cpp; closefrom(3) is
-#              not declared on macOS.
 #   NUNLOCKED  do not use getc_unlocked/putc_unlocked.
 #   NFLEXIBLE  a fixed literals[2] in Clause instead of the flexible array
 #              member ISO C++ forbids, a -Wpedantic warning and so an R CMD
 #              check WARNING on the full profile's legs.
-#   ZUSAT_NO_PIPES
-#              compile out the compressed-file paths in file.cpp, which fork
-#              and exec gzip/xz and _exit() in the child. The package never
-#              opens a file through CaDiCaL, and R CMD check rejects _exit.
 PKG_CPPFLAGS = -I. -Ivendor/opensmt @GMP_CFLAGS@ \
                -DNBUILD -DNDEBUG -DQUIET -DNTRACING \
-               -DNCLOSEFROM -DNUNLOCKED -DNFLEXIBLE -DZUSAT_NO_PIPES
+               -DNUNLOCKED -DNFLEXIBLE
 
 # Hidden visibility for both trees and our own code: the shared object exports
 # R_init_zusmt (marked attribute_visible) and nothing else, which

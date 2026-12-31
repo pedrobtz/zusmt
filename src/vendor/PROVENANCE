@@ -19,5 +19,5 @@ upstream: https://github.com/arminbiere/cadical.git
 tag:      rel-3.1.1
 commit:   601d873c26b9061c6f35a5a39d59a18ed175010e
 licence:  inst/CADICAL_LICENSE (MIT)
-patches:  tools/patches/cadical.sh sha256=b529085cc366fa6f6397cd7fd28c14c8d1e110210416c9260e645e6cc29974af
+patches:  tools/patches/cadical.sh sha256=02393cdbd2cfa8e9cb29dc5da96b764431c948ad97e098968e2743e612fd40ca
 files:    tools/vendor/cadical/manifest.tsv, tools/vendor/cadical/checksums.sha256
