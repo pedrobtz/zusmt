@@ -56,9 +56,10 @@ sweep_add <- function(limits, run, rounds = 6L) {
 # A time limit is checked only where R checks for an interrupt, and the
 # byte-compiled loop of an installed package reaches such points far less
 # often than load_all()'s interpreted one: across a 9 ms enumeration, one
-# limit in eight landed, and under R CMD check sometimes none did. So the
-# sweep repeats at shifted limits until `want` have landed or `rounds`
-# sweeps have run; the caller asserts on how many did.
+# limit in eight landed, and on Windows none in 80. So the enumeration is
+# long (interrupt_formula()), and the sweep repeats at shifted limits until
+# `want` have landed or `rounds` sweeps have run; the caller asserts on how
+# many did.
 sweep_time_limits <- function(elapsed, run, want = 3L, rounds = 10L) {
   landed <- list()
   for (round in seq_len(rounds)) {
@@ -68,25 +69,38 @@ sweep_time_limits <- function(elapsed, run, want = 3L, rounds = 10L) {
       if (!is.null(result)) {
         landed[[length(landed) + 1L]] <- result
       }
-    }
-    if (length(landed) >= want) {
-      break
+      if (length(landed) >= want) {
+        return(landed)
+      }
     }
   }
   landed
 }
 
-# A formula over 11 variables with a few hundred models, and the models by
-# brute force, as enumerated_models() writes them.
+# A formula over 14 variables with about 9,000 models, and the models by
+# brute force, as enumerated_models() writes them. An enumeration of it
+# takes about 0.2 s, long enough for a time limit to land on every builder;
+# one over 11 variables with 748 models landed none on Windows. The brute
+# force evaluates each clause over the whole truth table at once, so 16,384
+# assignments cost milliseconds rather than a second of satisfies_all().
 interrupt_formula <- function() {
   with_test_seed(104, {
-    lapply(1:10, function(i) sample(11L, 3L) * sample(c(-1L, 1L), 3L, TRUE))
+    lapply(1:6, function(i) sample(14L, 3L) * sample(c(-1L, 1L), 3L, TRUE))
   })
 }
 
-interrupt_formula_models <- function(formula) {
-  brute_force_models(11L, function(m) {
-    names(m) <- seq_along(m)
-    satisfies_all(formula, m)
-  })
+interrupt_formula_models <- function(formula, n_vars = 14L) {
+  grid <- as.matrix(expand.grid(rep(list(c(FALSE, TRUE)), n_vars)))
+  keep <- rep(TRUE, nrow(grid))
+  for (clause in formula) {
+    satisfied <- rep(FALSE, nrow(grid))
+    for (lit in clause) {
+      satisfied <- satisfied | if (lit > 0) grid[, lit] else !grid[, -lit]
+    }
+    keep <- keep & satisfied
+  }
+  kept <- grid[keep, , drop = FALSE]
+  sort(do.call(paste0, lapply(seq_len(n_vars), function(j) {
+    as.integer(kept[, j])
+  })))
 }
