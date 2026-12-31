@@ -178,26 +178,42 @@ void Cnfizer::processClause(PTRef f) {
     throw InternalException("UNREACHABLE: Unexpected situation in Cnfizer");
 }
 
-void Cnfizer::retrieveClause(PTRef f, vec<Lit> & clause) {
+void Cnfizer::retrieveClause(PTRef f, vec<Lit> & clause) {  /* zusmt: patch rule 25 -- iterative */
     assert(isLiteral(f) or logic.isOr(f));
-    if (isLiteral(f)) {
-        clause.push(getOrCreateLiteralFor(f));
-    } else if (logic.isOr(f)) {
-        Pterm const & t = logic.getPterm(f);
-        for (PTRef tr : t) {
-            retrieveClause(tr, clause);
+    // A work list in place of the recursion; children are pushed last first,
+    // so the literals come out in the same order
+    vec<PTRef> pending;
+    pending.push(f);
+    while (pending.size() > 0) {
+        PTRef current = pending.last();
+        pending.pop();
+        if (isLiteral(current)) {
+            clause.push(getOrCreateLiteralFor(current));
+        } else if (logic.isOr(current)) {
+            Pterm const & t = logic.getPterm(current);
+            for (int i = t.size() - 1; i >= 0; --i) {
+                pending.push(t[i]);
+            }
         }
     }
 }
 
-void Cnfizer::retrieveConjuncts(PTRef f, vec<PTRef> & conjuncts) {
+void Cnfizer::retrieveConjuncts(PTRef f, vec<PTRef> & conjuncts) {  /* zusmt: patch rule 25 -- iterative */
     assert(isLiteral(f) or logic.isAnd(f));
-    if (isLiteral(f)) {
-        conjuncts.push(f);
-    } else {
-        Pterm const & t = logic.getPterm(f);
-        for (PTRef tr : t) {
-            retrieveConjuncts(tr, conjuncts);
+    // A work list in place of the recursion; children are pushed last first,
+    // so the conjuncts come out in the same order
+    vec<PTRef> pending;
+    pending.push(f);
+    while (pending.size() > 0) {
+        PTRef current = pending.last();
+        pending.pop();
+        if (isLiteral(current)) {
+            conjuncts.push(current);
+        } else {
+            Pterm const & t = logic.getPterm(current);
+            for (int i = t.size() - 1; i >= 0; --i) {
+                pending.push(t[i]);
+            }
         }
     }
 }

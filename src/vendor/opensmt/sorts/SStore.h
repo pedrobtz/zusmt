@@ -1,3 +1,4 @@
+#include <r_compat.h>
 /*********************************************************************
 Author: Antti Hyvarinen <antti.hyvarinen@gmail.com>
 
@@ -65,6 +66,7 @@ public:
     std::string getSortSymName(SRef sr) const { return getSortSymName(getSortSym(sr)); }
     unsigned int getSortSymSize(SSymRef ssr) const { return ssa[ssr].arity; }
     std::string printSort(SRef sr) const {
+        zusmt::check_stack();  /* zusmt: patch rule 26 */
         std::string name = getSortSymName(sr);
         if (sa[sr].getSize() > 0) {
             name = "(" + name + " ";

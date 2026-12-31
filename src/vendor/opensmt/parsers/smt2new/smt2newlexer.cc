@@ -1238,7 +1238,7 @@ static int input ( yyscan_t yyscanner );
 /* This used to be an fputs(), but since the string might contain NUL's,
  * we now use fwrite().
  */
-#define ECHO do { if (fwrite( yytext, (size_t) yyleng, 1, yyout )) {} } while (0)
+#define ECHO do { for (int zusmt_i = 0; zusmt_i < yyleng; ++zusmt_i) yyextra->insertBuf(yytext[zusmt_i]); } while (0)  /* zusmt: patch rule 27 */
 #endif
 
 /* Gets input and stuffs it into "buf".  number of characters read, or YY_NULL,
@@ -1353,7 +1353,7 @@ YY_DECL
 			yyin = NULL;  /* zusmt: set by yyset_in(); never read */
 
 		if ( ! yyout )
-			yyout = NULL;  /* zusmt: ECHO is unreachable */
+			yyout = NULL;  /* zusmt: ECHO does not write (rule 27) */
 
 		if ( ! YY_CURRENT_BUFFER ) {
 			yyensure_buffer_stack (yyscanner);
@@ -3000,7 +3000,7 @@ static int yy_init_globals (yyscan_t yyscanner)
 /* Defined in main.c */
 #ifdef YY_STDINIT
     yyin = NULL;  /* zusmt: set by yyset_in(); never read */
-    yyout = NULL;  /* zusmt: ECHO is unreachable */
+    yyout = NULL;  /* zusmt: ECHO does not write (rule 27) */
 #else
     yyin = NULL;
     yyout = NULL;

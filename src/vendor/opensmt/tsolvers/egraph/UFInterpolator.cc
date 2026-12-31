@@ -536,6 +536,7 @@ UFInterpolator::J(const path_t & p, std::vector<path_t> & b_paths) {
 
 PTRef
 UFInterpolator::Iprime(const path_t & pi) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     vec<PTRef> conj;
     // Compute largest subpath of c1 -- c2
     // with B-colorable endpoints
@@ -573,6 +574,7 @@ UFInterpolator::Iprime(const path_t & pi) {
 
 PTRef
 UFInterpolator::IprimeSwap(const path_t & pi) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     vec<PTRef> conj;
     // Compute largest subpath of c1 -- c2
     // with B-colorable endpoints
@@ -623,6 +625,7 @@ UFInterpolator::ISwap(const path_t & p) {
 
 PTRef
 UFInterpolator::Irec(const path_t & p, std::map<path_t, PTRef> & cache) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     // True on empty path
     if (p.first == p.second) return logic.getTerm_true();
 
@@ -746,6 +749,7 @@ UFInterpolator::Irec(const path_t & p, std::map<path_t, PTRef> & cache) {
 
 PTRef
 UFInterpolator::IrecSwap(const path_t & p, std::map<path_t, PTRef> & cache) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     // True on empty path
     if (p.first == p.second) return logic.getTerm_true();
 
@@ -875,6 +879,7 @@ void UFInterpolator::BSwap(const path_t & p, std::vector<path_t> & a_premise_set
 }
 
 void UFInterpolator::Brec(const path_t & p, std::vector<path_t> & b_premise_set, std::set<path_t> & cache) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     // Skip trivial call
     if (p.first == p.second) return;
 
@@ -905,6 +910,7 @@ void UFInterpolator::Brec(const path_t & p, std::vector<path_t> & b_premise_set,
 }
 
 void UFInterpolator::BrecSwap(const path_t & p, std::vector<path_t> & a_premise_set, std::set<path_t> & cache) {
+    zusmt::check_stack();  /* zusmt: patch rule 26 */
     // Skip trivial call
     if (p.first == p.second) return;
 

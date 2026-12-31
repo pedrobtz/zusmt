@@ -194,21 +194,32 @@ private:
 // This cap alone is not what keeps the stack safe, because no fixed count can
 // (#93): a level costs about 128 bytes at -O2 and 4 KB under gcc ASan, and a
 // chain of define-funs builds a term of any depth from text three levels deep.
-// The stack guard does that (zusmt::check_stack in r_compat.h, patch rule 18),
-// and the syntax tree's destructor no longer recurses (rule 19). The cap stays
-// as the promise to users -- 10,000 levels on a normal stack -- and as a cheap
-// refusal before anything is parsed.
+// The stack guard does that (zusmt::check_stack in r_compat.h, patch rules 18
+// and 26), and the rest of the recursion deep input reaches is iterative
+// (rules 19 to 25, #96). The cap stays as the promise to users -- 10,000
+// levels on a normal stack -- and as a cheap refusal before anything is parsed.
 constexpr int kMaxNesting = 10000;
 
 // One pass over the text, counting parentheses outside string literals,
 // quoted symbols and comments -- the places where a parenthesis is not
 // structure. Done before parsing, so nothing has been built yet to unwind.
+//
+// It reads them as the vendored lexer does (smt2newlexer.ll), not as SMT-LIB
+// 2.6 says, because the lexer decides what is structure (#101). In a string,
+// \" and \\ are escapes and any other backslash is itself (patch rule 27); a
+// doubled "" ends the string and starts another, which leaves the count where
+// 2.6's escaped quote would. A quoted symbol ends at the next |, and a
+// comment at the end of the line.
 void check_nesting(std::string const & script) {
     int depth = 0;
     enum { code, string_literal, quoted_symbol, comment } state = code;
-    for (char const c : script) {
+    for (std::size_t i = 0; i < script.size(); ++i) {
+        char const c = script[i];
         switch (state) {
-        case string_literal: if (c == '"') state = code; break;  // "" re-enters at once
+        case string_literal:
+            if (c == '"') state = code;  // "" re-enters at once
+            else if (c == '\\' && i + 1 < script.size() && (script[i + 1] == '"' || script[i + 1] == '\\')) ++i;
+            break;
         case quoted_symbol: if (c == '|') state = code; break;
         case comment: if (c == '\n') state = code; break;
         case code:
@@ -1049,6 +1060,18 @@ extern "C" SEXP C_os_stack_remaining(void) {
     return zusmt::with_firewall([]() -> SEXP {
         return Rf_ScalarReal(static_cast<double>(
             zusmt::os_stack_remaining(zusmt::detail::frame_address())));
+    });
+}
+
+// Test hook: what the stack guard arms with for a budget from R and an
+// operating-system figure (zusmt::detail::usable_stack), so the tests can
+// straddle kStackReserve and see the fallback without a real small stack (#112).
+extern "C" SEXP C_stack_usable(SEXP budget, SEXP os_figure) {
+    return zusmt::with_firewall([&]() -> SEXP {
+        double os = Rf_asReal(os_figure);
+        if (!(os > 0)) os = 0;
+        return Rf_ScalarReal(static_cast<double>(
+            zusmt::detail::usable_stack(budget_from(budget), static_cast<std::uintptr_t>(os))));
     });
 }
 

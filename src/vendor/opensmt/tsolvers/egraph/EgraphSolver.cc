@@ -221,20 +221,27 @@ void Egraph::declareAtom(PTRef atom) {
     setInformed(atom);
 }
 
-void Egraph::declareTermRecursively(PTRef tr) {
+void Egraph::declareTermRecursively(PTRef tr) {  /* zusmt: patch rule 20 -- iterative */
     if (declared.find(tr) != declared.end()) { return; } // already declared
-    const Pterm& term = logic.getPterm(tr);
-    // declare first the childen and then the current term
-    assert(not logic.isIte(tr));
-    for (PTRef child : term) {
-        declareTermRecursively(child);
-    }
-
-    if (enode_store.needsEnode(tr)) {
-        // Only mark as declared if declareTerm actually declared the term.  This is important since whether
-        // tr needs an enode could change after incremental calls in surprising ways as a result of simplifications.
-        declareTerm(tr);
-        declared.insert(tr);
+    // declare first the childen and then the current term: a work list of
+    // (term, next child) in place of the recursion, in the same order
+    std::vector<std::pair<PTRef, int>> pending{{tr, 0}};
+    while (not pending.empty()) {
+        auto & [current, next] = pending.back();
+        assert(not logic.isIte(current));
+        if (next < logic.getPterm(current).size()) {
+            PTRef const child = logic.getPterm(current)[next++];
+            if (declared.find(child) == declared.end()) { pending.push_back({child, 0}); }
+            continue;
+        }
+        PTRef const done = current;
+        pending.pop_back();
+        if (enode_store.needsEnode(done)) {
+            // Only mark as declared if declareTerm actually declared the term.  This is important since whether
+            // tr needs an enode could change after incremental calls in surprising ways as a result of simplifications.
+            declareTerm(done);
+            declared.insert(done);
+        }
     }
 }
 

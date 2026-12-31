@@ -296,6 +296,57 @@ test_that("the nesting cap is exact: limit - 1 and limit run, limit + 1 is refus
   expect_identical(smt_check(s), "sat")
 })
 
+test_that("the nesting cap reads strings as the lexer does, \\\" and \\\\ included (#101)", {
+  # The lexer takes \" as an escaped quote and \\ as an escaped backslash;
+  # check_nesting() took both backslashes as plain characters, so it saw a
+  # string end, or begin, where the parser did not.
+  limit <- max_nesting()
+  s <- smt_solver("QF_UF")
+  # A string holding an escaped quote, before and after: the deep input
+  # between them is code, so the cap sees it.
+  escaped <- '(set-info :source "\\"")'
+  expect_silent(smt_assert(s, paste(escaped, nested_info(limit), escaped)))
+  expect_error(smt_assert(s, paste(escaped, nested_info(limit + 1L), escaped)),
+               class = "zusmt_input_too_deep")
+  # Parentheses after an escaped quote are inside the string, not structure.
+  inside <- function(n) sprintf('(set-info :source "\\"%s") (assert x)', strrep("(", n))
+  smt_assert(s, "(declare-const x Bool)")
+  expect_silent(smt_assert(s, inside(limit)))
+  expect_silent(smt_assert(s, inside(limit + 1L)))
+  # Nor do closing ones inside it count against what follows.
+  closing <- sprintf('(set-info :source "\\"%s\\"")', strrep(")", 5000))
+  expect_silent(smt_assert(s, paste(closing, nested_info(limit))))
+  expect_error(smt_assert(s, paste(closing, nested_info(limit + 1L))),
+               class = "zusmt_input_too_deep")
+  # An escaped backslash then an escaped quote: the string still runs on.
+  both <- function(n) sprintf('(set-info :source "\\\\\\"%s") (assert x)', strrep("(", n))
+  expect_silent(smt_assert(s, both(limit + 1L)))
+  # And an escaped backslash before the closing quote ends the string there.
+  ended <- '(set-info :source "a\\\\")'
+  expect_silent(smt_assert(s, paste(ended, nested_info(limit))))
+  expect_error(smt_assert(s, paste(ended, nested_info(limit + 1L))),
+               class = "zusmt_input_too_deep")
+
+  expect_identical(smt_check(s), "sat")
+})
+
+test_that("a lone backslash in a string literal is itself, not a crash (#101)", {
+  # The lexer had no rule for it, so flex's default rule wrote it to a NULL
+  # stream and R crashed (patch rule 27).
+  s <- smt_solver("QF_UF")
+  out <- capture.output(smt_assert(s, '(echo "a\\b")'))
+  expect_identical(out, "a\\b")
+  # It escapes nothing: the parentheses after it are inside the string, and
+  # the string still ends at the next quote.
+  limit <- max_nesting()
+  lone <- sprintf('(set-info :source "\\%s")', strrep("(", limit + 1L))
+  expect_silent(smt_assert(s, lone))
+  expect_error(smt_assert(s, paste('(set-info :source "x\\y")', nested_info(limit + 1L))),
+               class = "zusmt_input_too_deep")
+  smt_assert(s, "(declare-const p Bool) (assert p)")
+  expect_identical(smt_check(s), "sat")
+})
+
 test_that("(not ...) at the nesting cap is answered, or refused under ASan; the solver survives (#93)", {
   # Under gcc ASan a level costs about 4 KB of C stack, and 5,000 levels
   # overflowed a 16 MB stack before the guard (#93). A normal build answers.
@@ -345,6 +396,40 @@ test_that("on a small C stack the guard raises a classed error, and the solver s
   expect_error(smt_unsat_core(chain), "too deeply for the C stack", class = "zusmt_input_too_deep")
   expect_identical(sort(smt_unsat_core(chain, named_only = TRUE)), c("A", "B"))
   expect_identical(smt_check(chain), "unsat")
+})
+
+test_that("the guard straddles kStackReserve: at or below it shallow input is refused, above it runs (#112)", {
+  # kStackReserve as documented (256 KB), not read back from C, so a change
+  # to the reserve anywhere on the guard's path fails here.
+  reserve <- 256 * 1024
+  s <- smt_solver("QF_UF")
+  smt_assert(s, "(declare-const p Bool)")
+  budget <- reserve
+  local_mocked_bindings(stack_budget = function() budget)
+  for (budget in c(reserve - 1, reserve)) {
+    expect_error(smt_assert(s, nested_not(20L)), class = "zusmt_input_too_deep")
+  }
+  budget <- reserve + 256 * 1024
+  expect_silent(smt_assert(s, nested_not(20L)))
+  expect_identical(smt_check(s), "sat")
+})
+
+test_that("the guard arms with the budget less kStackReserve, and assumes 1 MB when nothing says (#112)", {
+  reserve <- 256 * 1024
+  expect_identical(stack_usable(reserve - 1), 0)
+  expect_identical(stack_usable(reserve), 0)
+  expect_identical(stack_usable(reserve + 1), 1)
+  expect_identical(stack_usable(8 * 2^20), 8 * 2^20 - reserve)
+  expect_identical(stack_usable(-1), 0)
+  # R's figure wins whenever R gives one.
+  expect_identical(stack_usable(reserve, 2^30), 0)
+  # R does not know (NA): the operating system's figure, and where it will
+  # not say either, kStackFallback's 1 MB (design.md, "Deep input").
+  expect_identical(stack_usable(NA, 2 * 2^20), 2 * 2^20 - reserve)
+  expect_identical(stack_usable(NA, 0), 2^20 - reserve)
+  # Inf is no bound, clamped to what the address space holds.
+  expect_gt(stack_usable(Inf), 2^40)
+  expect_true(is.finite(stack_usable(Inf)))
 })
 
 test_that("a 20,000-long define-fun chain with an unsat core never crashes (#93)", {

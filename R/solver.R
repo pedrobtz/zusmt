@@ -103,6 +103,12 @@ os_stack_remaining <- function() {
   .Call(C_os_stack_remaining)
 }
 
+# What the stack guard arms with for a budget from R and an operating-system
+# figure (zusmt::detail::usable_stack), for the tests (#112).
+stack_usable <- function(budget, os = 0) {
+  .Call(C_stack_usable, as.double(budget), as.double(os))
+}
+
 # Whether the package was compiled under AddressSanitizer, for the tests.
 address_sanitized <- function() {
   .Call(C_address_sanitized)

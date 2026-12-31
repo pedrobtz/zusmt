@@ -113,7 +113,7 @@ writes it from the manifests and the scripts at every re-vendor, and both verify
 **An exception to the shared native-code rule, decided by the maintainer on 2026-12-30.** The rule
 asks for local patches as `.patch` files in `tools/patches/`, applied to upstream and checked as
 "upstream plus exactly these patches". Here the patches are two scripts of checked substitutions,
-`tools/patches/opensmt.sh` (OpenSMT's 17 numbered rules) and `tools/patches/cadical.sh`. That is
+`tools/patches/opensmt.sh` (OpenSMT's 27 numbered rules) and `tools/patches/cadical.sh`. That is
 deliberate: a rule matches a pattern and fails the re-vendor when it stops matching, where a hunk
 misapplies or rejects on any upstream edit nearby. The check is the same one the rule asks for:
 `tools/vendor/verify` and `tools/vendor/cadical/verify` compare the patched tree with the checksums

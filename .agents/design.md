@@ -18,12 +18,13 @@ solver stays usable. Two mechanisms, each for a different part:
   runs and 10,001 is refused.
 - A stack guard keeps the C stack safe. `zusmt::StackGuard`
   (`src/r_compat.h`) is armed at each SMT `.Call` entry with
-  `stack_budget()`, from `Cstack_info()`. Patch rule 18 has the five
+  `stack_budget()`, from `Cstack_info()`. Patch rule 18 has four
   recursive functions in the vendored solver call `zusmt::check_stack()`
-  first: `parseTerm`, `sortFromASTNode`, `Logic::printTerm_`, `Logic::pp`
-  and `ConfValue(const ASTNode&)`. Once the stack used since arming passes
-  the budget less a 256 KB reserve, the check throws the classed error,
-  which unwinds through upstream's destructors to the boundary. Patch rule
+  first: `parseTerm`, `sortFromASTNode`, `Logic::printTerm_` and
+  `Logic::pp` (rule 26 adds the other printers; #96, below). Once the
+  stack used since arming passes the budget less a 256 KB reserve, the
+  check throws the classed error, which unwinds through upstream's
+  destructors to the boundary. Patch rule
   19 makes `~ASTNode` iterative, since a destructor may neither overflow
   nor throw.
 
@@ -42,7 +43,11 @@ a 20,000-long chain of `define-fun`s, each three levels deep, crashed
   `R_CStackStart` and `R_CStackDir` are not, in R 4.6. Where `Cstack_info()`
   gives `NA` (R embedded, or an unlimited stack), the guard asks the
   operating system for the thread's stack (`src/stack_os.cc`), and failing
-  that assumes 1 MB.
+  that assumes 1 MB (`kStackFallback`, #112): Windows' default main-thread
+  stack and the smallest of the platforms built for. The figure must not
+  exceed the real stack, since too small only refuses deep input early.
+  The arithmetic is `detail::usable_stack()`, tested through the
+  `stack_usable()` hook at, below and above the reserve.
 - The check compares `__builtin_frame_address(0)`, not the address of a
   local, because ASan can move locals to a heap-allocated fake stack.
 - The vendored solver catches only `ApiException` and `std::logic_error`
@@ -54,13 +59,83 @@ a 20,000-long chain of `define-fun`s, each three levels deep, crashed
   throw cannot reach `std::terminate` that way (checked 2026-12-30 over the
   vendored tree and `src/`).
 - `ConfValue`'s copy constructor, assignment, destructor and `toString()`
-  recurse too, unguarded. Each has a smaller frame than the guarded
-  constructor (72, 88, 56 and 120 bytes against 152 under clang ASan), so a
-  value the constructor could build, they can walk.
+  recursed too, unguarded, on the claim that each had a smaller frame than
+  the guarded constructor. That was measured under clang ASan only, and it
+  is false at `-O2`: `toString()` takes about 356 bytes a level, so a value
+  2,799 deep was accepted and crashed `(get-option)` under 1 MB (#96). All
+  five are iterative now (rule 22), and the constructor is no longer
+  guarded.
 - The iterative destructor allocates its work list, so running out of
   memory while freeing a tree calls `std::terminate`.
 - The recursion sites must be re-audited at each OpenSMT bump. A new
-  recursive function needs a line in rule 18.
+  recursive function needs a line in rule 18 or 26, or a rule of its own.
+
+## The rest of the recursion deep input reaches
+
+Decided 2026-12-31, in #96.
+
+**The audit.** Rule 18 guarded the functions #93 found by reading. #96
+found two more by running, so this one took the call graph instead: every
+vendored source compiled to LLVM IR at `-O0` and `-O1` (tail calls survive
+only the first), its recursive cycles listed, and each cycle whose depth
+follows the input driven with deep input under 512 KB to 8 MB stacks.
+Recursion through virtual calls was checked by name, since the IR cannot
+see it; every such call delegates to another object. What the input
+reaches:
+
+- In `smt_check()`: `Egraph::declareTermRecursively` (crashed),
+  the array solver's weak-equivalence walks, the explainer's path
+  compression and the Tseitin readers of nested `or` and `and`.
+- In `(get-value)`: `Model::evaluate` (crashed) and the printer of the
+  term's syntax tree.
+- In `(set-option)`, `(set-info)` and their getters: `ConfValue`'s five
+  walks (`toString()` crashed).
+- In printing and interpolation: `SStore::printSort`, the interpolant
+  simplifications behind `:simplify-interpolants`, and the UF
+  interpolator's walks over the congruence graph.
+
+Left alone, each bounded: `Tableau::normalizeRow` and `ArithLogic::mkNeg`
+(sums are flat, so they recurse at most once), `ASTNode::print` (nothing
+calls it), and the sorts, `std::map` destructors and introsorts, which
+recurse by the logarithm of a size.
+
+**Iterative where a check runs, guarded where it prints.** Rules 20 to 25
+replace each function the check or an option value reaches with a work
+list that visits in the same order. A throw from the middle of
+`smt_check()` could leave the solver half updated, and the answers after
+it wrong; a loop has no such case, and decides input of any depth.
+Printing and interpolating build nothing the solver keeps, so rule 26
+gives those `zusmt::check_stack()`, as rule 18 does, and they refuse with
+`zusmt_input_too_deep`. Each replaced function is compared whole before it
+is replaced (`replace_block` in `tools/patches/opensmt.sh`), so an upstream
+change to one fails the re-vendor.
+
+**What is not tested.** Upstream's array solver takes 45 seconds on a
+chain of 6,000 stores, so no test reaches the depth where its walks
+overflowed before `declareTermRecursively` did; and preprocessing
+flattened every nested `or` and `and` tried before the Tseitin readers
+saw it. Both are fixed because nothing else bounds them. The tests that
+do reproduce a crash (`test-deep-input.R`) run a child `Rscript` under
+`ulimit -s 1024`, because the failure ends the process.
+
+## Strings in the nesting count
+
+Decided 2026-12-31, in #101. The issue left the choice open; this is the
+conservative one.
+
+`check_nesting()` follows the vendored lexer, not SMT-LIB 2.6, because the
+lexer decides what the parser sees as structure. In a string the lexer
+takes `\"` as an escaped quote and `\\` as an escaped backslash, which 2.6
+does not; a doubled `""` ends one string and starts the next, which leaves
+the parentheses counted exactly as 2.6's escaped quote would. Making the
+lexer follow 2.6 instead would change what `"say \"hi\""` means to every
+script that relies on it today, so the lexer keeps its escapes.
+
+A backslash before anything else had no lexer rule at all: flex's default
+rule wrote it to `yyout`, which patch rule 5 leaves `NULL`, and R
+crashed. Patch rule 27 makes the lexer keep it in the string, which is what
+2.6 says a backslash is, and the count reads it the same way. Nothing could
+have relied on the old behaviour.
 
 ## A tracing SAT solver in a forked process
 

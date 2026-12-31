@@ -317,12 +317,14 @@ private:
         return getIndexFromStore(getNode(node).primaryStore);
     }
 
-    NodeRef getIndexedRepresentative(NodeRef nodeRef, ERef index) const {
-        ArrayNode const & node = getNode(nodeRef);
-        if (node.primaryEdge == NodeRef_Undef) { return nodeRef; }
-        if (getRoot(getIndexOfPrimaryEdge(nodeRef)) != index) { return getIndexedRepresentative(node.primaryEdge, index); }
-        if (node.secondaryEdge == NodeRef_Undef) { return nodeRef; }
-        return getIndexedRepresentative(node.secondaryEdge, index);
+    NodeRef getIndexedRepresentative(NodeRef nodeRef, ERef index) const {  /* zusmt: patch rule 23 -- a loop */
+        while (true) {
+            ArrayNode const & node = getNode(nodeRef);
+            if (node.primaryEdge == NodeRef_Undef) { return nodeRef; }
+            if (getRoot(getIndexOfPrimaryEdge(nodeRef)) != index) { nodeRef = node.primaryEdge; continue; }
+            if (node.secondaryEdge == NodeRef_Undef) { return nodeRef; }
+            nodeRef = node.secondaryEdge;
+        }
     }
 };
 

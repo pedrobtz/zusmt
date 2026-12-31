@@ -318,19 +318,24 @@ bool zusmt::error_was_reported() {
 zusmt::StackGuard::StackGuard(double budget)
     : previous_base_(detail::stack_state.base), previous_usable_(detail::stack_state.usable) {
     std::uintptr_t const base = detail::frame_address();
+    std::uintptr_t const os = std::isnan(budget) ? os_stack_remaining(base) : 0;
+    detail::stack_state = {base, detail::usable_stack(budget, os)};
+}
+
+std::uintptr_t zusmt::detail::usable_stack(double budget, std::uintptr_t os_remaining) {
     // NaN (R's NA) means R does not know; a negative budget means R thinks
     // the stack is already exhausted, which leaves nothing to use.
     double bytes = budget;
     if (std::isnan(bytes)) {
-        bytes = static_cast<double>(os_stack_remaining(base));
-        if (bytes <= 0) bytes = 1024.0 * 1024.0;
+        bytes = static_cast<double>(os_remaining);
+        if (bytes <= 0) bytes = static_cast<double>(kStackFallback);
     }
     double usable = bytes - static_cast<double>(kStackReserve);
     if (!(usable > 0)) usable = 0;
     // Clamped: Inf, or a figure past the address space, means no bound.
     double const most = static_cast<double>(std::numeric_limits<std::uintptr_t>::max() / 2);
     if (usable > most) usable = most;
-    detail::stack_state = {base, static_cast<std::uintptr_t>(usable)};
+    return static_cast<std::uintptr_t>(usable);
 }
 
 zusmt::StackGuard::~StackGuard() {

@@ -42,6 +42,18 @@
   the solver usable. This covers terms that only become deep through
   `define-fun`: printing the unsat core of a 20,000-long chain crashed even
   on a normal build.
+* Deep input that the #93 guard missed no longer crashes R (#96).
+  `smt_check()` now decides the `define-fun` chains that crashed it, about
+  100,000 long on an 8 MB C stack and 12,500 on 1 MB. A deep
+  `(get-value)` is refused with `zusmt_input_too_deep`. `(get-option)` and
+  `(get-info)` read back any value up to the nesting cap, where one 2,800
+  levels deep crashed on a 1 MB stack.
+* The nesting cap now reads string literals as the parser does (#101). A
+  `\"` inside a string is an escaped quote to the parser but ended the
+  string for the cap, so input past 10,000 levels got through after one,
+  and a shallow script with parentheses after one was refused. A lone
+  backslash in a string, as in `(echo "a\b")`, crashed R; it is now an
+  ordinary character, as SMT-LIB 2.6 says.
 * `sat_limit()` now bounds every solve of `sat_solutions()`, not only the
   first (#63). CaDiCaL forgets limits after each solve, so an enumeration
   under a conflict limit ran its later solves unbounded. Each solve now gets
