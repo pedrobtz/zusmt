@@ -21,6 +21,11 @@
 #' stream, such as a second one appended to it (decompress those first). A NUL
 #' byte anywhere is an error too.
 #'
+#' The file is read as bytes, so the result does not depend on the session's
+#' locale. Comments may be in any encoding, since they are skipped unread;
+#' outside them, only ASCII whitespace separates tokens. A UTF-8 byte order
+#' mark at the start of the file is skipped.
+#'
 #' Every error `read_dimacs()` raises has class `zusmt_dimacs_error`, under
 #' `zusmt_error`, and one of `zusmt_dimacs_missing` (no such file),
 #' `zusmt_dimacs_corrupt` (a compressed stream that does not decode),
@@ -57,11 +62,24 @@ read_dimacs <- function(path) {
       )
     )
   }
-  lines <- strsplit(rawToChar(bytes), "\r\n|\r|\n")[[1]]
+  # Some editors on Windows begin a UTF-8 file with a byte order mark. It
+  # used to be read under UTF-8 and refused under C; it is skipped in both.
+  if (
+    length(bytes) >= 3L &&
+      identical(bytes[1:3], as.raw(c(0xef, 0xbb, 0xbf)))
+  ) {
+    bytes <- bytes[-(1:3)]
+  }
+
+  # DIMACS is bytes, so every pattern matches bytes. [[:space:]] and [0-9]
+  # follow the session's locale: under UTF-8 a latin1 comment was refused
+  # and under C a BOM was. Spelled-out ASCII classes and useBytes do not.
+  space <- "[ \t\n\v\f\r]"
+  lines <- strsplit(rawToChar(bytes), "\r\n|\r|\n", useBytes = TRUE)[[1]]
 
   # SATLIB instances end with a "%" line followed by a stray 0; everything
   # from there on is trailer, not formula.
-  stop_at <- which(grepl("^[[:space:]]*%", lines))
+  stop_at <- which(grepl(paste0("^", space, "*%"), lines, useBytes = TRUE))
   if (length(stop_at)) {
     lines <- if (stop_at[1] == 1L) {
       character()
@@ -70,12 +88,12 @@ read_dimacs <- function(path) {
     }
   }
 
-  lines <- lines[!grepl("^[[:space:]]*[cp]", lines)]
+  lines <- lines[!grepl(paste0("^", space, "*[cp]"), lines, useBytes = TRUE)]
   if (!length(lines)) {
     return(list())
   }
 
-  tokens <- unlist(strsplit(paste(lines, collapse = " "), "[[:space:]]+"))
+  tokens <- unlist(strsplit(lines, paste0(space, "+"), useBytes = TRUE))
   tokens <- tokens[nzchar(tokens)]
   if (!length(tokens)) {
     return(list())
@@ -84,7 +102,7 @@ read_dimacs <- function(path) {
   # DIMACS literals are decimal integers. as.numeric() alone also accepts
   # "0x10" and "1e3", which no DIMACS tool writes, so a corrupt file would
   # read as a different formula rather than fail.
-  numeral <- grepl("^[-+]?[0-9]+$", tokens)
+  numeral <- grepl("^[-+]?[0123456789]+$", tokens, useBytes = TRUE)
   if (!all(numeral)) {
     bad <- tokens[!numeral][1]
     dimacs_error(
@@ -92,7 +110,7 @@ read_dimacs <- function(path) {
       sprintf(
         "%s is not a DIMACS file: unexpected token '%s'",
         basename(path),
-        bad
+        show_token(bad)
       )
     )
   }
@@ -230,6 +248,23 @@ read_all_bytes <- function(con) {
   do.call(c, c(list(raw()), chunks))
 }
 
+# A token as a message can show it whatever its bytes, and in any locale:
+# printable ASCII as itself, every other byte as \xNN, and cut short.
+show_token <- function(token) {
+  bytes <- charToRaw(token)
+  long <- length(bytes) > 40L
+  if (long) {
+    bytes <- bytes[seq_len(40L)]
+  }
+  code <- as.integer(bytes)
+  shown <- ifelse(
+    code >= 0x20 & code <= 0x7e & code != 0x5c,
+    vapply(bytes, rawToChar, character(1)),
+    sprintf("\\x%02x", code)
+  )
+  paste0(paste(shown, collapse = ""), if (long) "...")
+}
+
 dimacs_error <- function(class, message) {
   stop(errorCondition(
     message,
@@ -239,6 +274,9 @@ dimacs_error <- function(class, message) {
 }
 
 #' Write a formula to a DIMACS CNF file
+#'
+#' The file is the same bytes in every locale and on every platform: comments
+#' are written in UTF-8, and lines end in a line feed.
 #'
 #' @param x A list of clauses, as accepted by [sat_add()].
 #' @param path Path to write to.
@@ -259,6 +297,9 @@ write_dimacs <- function(x, path, comment = NULL) {
     if (!is.character(comment) || anyNA(comment)) {
       stop("`comment` must be a character vector without NA", call. = FALSE)
     }
+    # To UTF-8 first: writeLines() translated each comment to the session's
+    # encoding, so a C session wrote "caf\u00e9" as "caf<U+00E9>".
+    comment <- enc2utf8(comment)
     comment <- unlist(lapply(strsplit(comment, "\r\n|\r|\n"), function(z) {
       if (length(z)) z else ""
     }))
@@ -290,7 +331,11 @@ write_dimacs <- function(x, path, comment = NULL) {
     character(1)
   )
 
-  writeLines(c(header, body), path)
+  # A binary connection, so Windows writes "\n" rather than "\r\n", and
+  # useBytes, so the UTF-8 is written as it is rather than translated.
+  con <- file(path, "wb")
+  on.exit(close(con))
+  writeLines(enc2utf8(c(header, body)), con, useBytes = TRUE)
   invisible(path)
 }
 

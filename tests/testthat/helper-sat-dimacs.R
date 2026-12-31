@@ -50,3 +50,27 @@ compress_to_temp <- function(text, type) {
   close(con)
   path
 }
+
+# A UTF-8 LC_CTYPE this machine can set, or NA.
+utf8_ctype <- function() {
+  old <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", old))
+  for (ctype in c("C.UTF-8", "en_US.UTF-8", "en_GB.UTF-8", ".UTF-8")) {
+    set <- suppressWarnings(Sys.setlocale("LC_CTYPE", ctype))
+    if (nzchar(set) && isTRUE(l10n_info()[["UTF-8"]])) {
+      return(ctype)
+    }
+  }
+  NA_character_
+}
+
+# read_dimacs() under LC_CTYPE = ctype: the formula, or the classes of the
+# condition it raised, so results from two locales can be compared whole.
+read_dimacs_in <- function(path, ctype) {
+  withr::local_locale(c(LC_CTYPE = ctype))
+  tryCatch(
+    read_dimacs(path),
+    error = function(e) class(e),
+    warning = function(w) c("warning", conditionMessage(w))
+  )
+}

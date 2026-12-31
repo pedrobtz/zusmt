@@ -149,3 +149,25 @@ with the body and a final clause without its `0` are still read, because
 files in the wild do both. So a plain-text file cut short mid-clause still
 reads as the clauses before the cut. Only a compressed stream carries the
 checksum that tells a cut from an author's choice.
+
+## DIMACS is bytes
+
+Settled on 31 December 2026 by #106.
+
+`read_dimacs()` never decodes the file. Every pattern runs with
+`useBytes = TRUE` and spells its classes out in ASCII, because `[[:space:]]`
+and `[0-9]` follow the session's locale. Comments are skipped unread, so
+their encoding does not matter. Outside them, a non-ASCII byte is part of a
+token and the token is refused: a no-break space does not separate literals,
+and a fullwidth digit is not one, in any locale. An error message shows a bad
+token's bytes outside printable ASCII as `\xNN`, so the message is the same
+everywhere too.
+
+A UTF-8 byte order mark at the very start of the file is skipped. It is the
+one non-ASCII sequence an editor adds to a text file unasked, and it was
+already read in a UTF-8 session, so skipping it everywhere breaks nothing. A
+BOM anywhere else is refused as part of a token.
+
+`write_dimacs()` is held to the same rule from the other side. It writes
+comments in UTF-8 whatever the session, through a binary connection, so the
+file is identical on every platform and in every locale.

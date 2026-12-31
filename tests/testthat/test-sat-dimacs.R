@@ -204,3 +204,76 @@ test_that("every read_dimacs() error is a zusmt_dimacs_error", {
     expect_error(read_dimacs(path), class = "zusmt_error")
   }
 })
+
+test_that("the same bytes read the same way in every locale", {
+  utf8 <- utf8_ctype()
+  skip_if(is.na(utf8), "no UTF-8 locale to compare with C")
+
+  body <- charToRaw("p cnf 2 1\n1 -2 0\n")
+  formula <- list(c(1L, -2L))
+  # Comments are bytes, in whatever encoding their author used. A latin1 one
+  # was refused under UTF-8 ("unexpected token 'NA'", with warnings) and read
+  # under C; a UTF-8 BOM was read under UTF-8 and refused under C.
+  readable <- list(
+    latin1_comment = c(charToRaw("c Jos"), as.raw(0xe9), charToRaw(" was here\n"), body),
+    utf8_comment = c(charToRaw("c Jos"), as.raw(c(0xc3, 0xa9)), charToRaw("\n"), body),
+    bom = c(as.raw(c(0xef, 0xbb, 0xbf)), body),
+    bom_before_comment = c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("c x\n"), body)
+  )
+  for (case in names(readable)) {
+    path <- write_bytes_to_temp(readable[[case]])
+    expect_identical(read_dimacs_in(path, "C"), formula, info = paste(case, "C"))
+    expect_identical(read_dimacs_in(path, utf8), formula, info = paste(case, utf8))
+  }
+
+  # Outside a comment, a non-ASCII byte is never whitespace or a digit, in
+  # any locale: a no-break space, a latin1 one, a fullwidth digit, and a BOM
+  # anywhere but the start.
+  refused <- list(
+    utf8_nbsp = c(charToRaw("1"), as.raw(c(0xc2, 0xa0)), charToRaw("-2 0\n")),
+    latin1_nbsp = c(charToRaw("1"), as.raw(0xa0), charToRaw("-2 0\n")),
+    fullwidth_one = c(as.raw(c(0xef, 0xbc, 0x91)), charToRaw(" 0\n")),
+    inner_bom = c(body, as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("2 0\n"))
+  )
+  for (case in names(refused)) {
+    path <- write_bytes_to_temp(refused[[case]])
+    in_c <- read_dimacs_in(path, "C")
+    expect_identical(read_dimacs_in(path, utf8), in_c, info = case)
+    expect_true("zusmt_dimacs_bad_token" %in% in_c, info = case)
+  }
+})
+
+test_that("a bad token is shown escaped, whatever its bytes", {
+  path <- write_bytes_to_temp(c(charToRaw("1 x"), as.raw(0xe9), charToRaw(" 0\n")))
+  expect_error(read_dimacs(path), "unexpected token 'x\\\\xe9'", class = "zusmt_dimacs_bad_token")
+
+  long <- write_lines_to_temp(paste0("1 ", strrep("z", 500), " 0"))
+  err <- tryCatch(read_dimacs(long), error = identity)
+  expect_lt(nchar(conditionMessage(err)), 150L)
+})
+
+test_that("write_dimacs() writes the same bytes in every locale, and they read back", {
+  utf8 <- utf8_ctype()
+  skip_if(is.na(utf8), "no UTF-8 locale to compare with C")
+
+  clauses <- list(c(1L, -2L), 3L)
+  latin1 <- "Jos\xe9"
+  Encoding(latin1) <- "latin1"
+  comment <- c("caf\u00e9", latin1, "two\nlines")
+  write_in <- function(ctype) {
+    withr::local_locale(c(LC_CTYPE = ctype))
+    path <- tempfile(fileext = ".cnf")
+    write_dimacs(clauses, path, comment = comment)
+    file_bytes(path)
+  }
+
+  bytes <- write_in("C")
+  expect_identical(write_in(utf8), bytes)
+  # UTF-8, and LF line ends on every platform.
+  expected <- "c caf\u00e9\nc Jos\u00e9\nc two\nc lines\np cnf 3 2\n1 -2 0\n3 0\n"
+  expect_identical(bytes, charToRaw(enc2utf8(expected)))
+
+  path <- write_bytes_to_temp(bytes)
+  expect_identical(read_dimacs_in(path, "C"), clauses)
+  expect_identical(read_dimacs_in(path, utf8), clauses)
+})

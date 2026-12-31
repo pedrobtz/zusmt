@@ -68,6 +68,13 @@
   bzip2 stream. Every `read_dimacs()` error now has class
   `zusmt_dimacs_error`, under `zusmt_error`, with a more specific class
   first.
+* `read_dimacs()` gives the same formula in every locale (#106). It now
+  reads bytes: a comment may be in any encoding, only ASCII whitespace
+  separates tokens, and a UTF-8 byte order mark at the start is skipped. A
+  latin1 comment was refused in a UTF-8 session, and a BOM in a C one.
+  `write_dimacs()` likewise writes the same bytes everywhere: comments in
+  UTF-8, which a C session wrote as `<U+00E9>` escapes, and lines ending in
+  a line feed, where Windows wrote a carriage return too.
 
 # zusmt 0.1.0
 
