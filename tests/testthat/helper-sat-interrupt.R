@@ -27,6 +27,30 @@ with_time_limit <- function(seconds, code) {
   !is.null(catch_time_limit(seconds, code))
 }
 
+# The outcomes of a sweep of time limits across an add, from before it
+# starts to after it ends: `run(limit)` returns "none" or "whole", and the
+# caller asserts it saw both. Where a limit lands depends on how often the
+# build reaches an interrupt check, and the nold leg once saw only one side
+# of the add in 20 limits. So a round that misses one side is repeated with
+# the limits moved towards it, halved for "none" and doubled for "whole", up
+# to `rounds` rounds. The assertions in `run` hold for every limit swept.
+sweep_add <- function(limits, run, rounds = 6L) {
+  outcomes <- character()
+  for (round in seq_len(rounds)) {
+    for (limit in limits) {
+      outcomes <- c(outcomes, run(limit))
+    }
+    if (!"none" %in% outcomes) {
+      limits <- limits / 2
+    } else if (!"whole" %in% outcomes) {
+      limits <- limits * 2
+    } else {
+      break
+    }
+  }
+  outcomes
+}
+
 # The results of a sweep of time limits across an enumeration: `run(limit)`
 # returns NULL when its limit did not land, and anything else when it did.
 # A time limit is checked only where R checks for an interrupt, and the

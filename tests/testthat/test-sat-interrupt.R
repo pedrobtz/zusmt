@@ -22,8 +22,7 @@ test_that("an interrupted cardinality constraint is added whole or not at all (#
   })
   limits <- seq(0.002, 2 * elapsed, length.out = 20)
 
-  outcomes <- character()
-  for (limit in limits) {
+  outcomes <- sweep_add(limits, function(limit) {
     s <- sat_solver()
     sat_reserve(s, n)
     stopped <- with_time_limit(
@@ -33,7 +32,6 @@ test_that("an interrupted cardinality constraint is added whole or not at all (#
     clauses <- sat_n_clauses(s)
     ranges <- aux_ranges(s)
     if (clauses == 0) {
-      outcomes <- c(outcomes, "none")
       expect_equal(nrow(ranges), 0L)
       expect_equal(sat_n_vars(s), n)
       # nothing half-added constrains the retry
@@ -45,14 +43,17 @@ test_that("an interrupted cardinality constraint is added whole or not at all (#
         "unsat"
       )
     } else {
-      outcomes <- c(outcomes, "whole")
       expect_equal(clauses, full)
       expect_equal(ranges, matrix(c(n + 1L, top), ncol = 2L))
     }
     expect_true(stopped || clauses == full)
-  }
+    if (clauses == 0) "none" else "whole"
+  })
   # the sweep reached both sides of the add, and an interrupt before it
-  expect_true(all(c("none", "whole") %in% outcomes))
+  expect_true(
+    all(c("none", "whole") %in% outcomes),
+    info = paste(names(table(outcomes)), table(outcomes), collapse = ", ")
+  )
 })
 
 test_that("an interrupted sat_add() batch is added whole or not at all (#103)", {
@@ -70,16 +71,18 @@ test_that("an interrupted sat_add() batch is added whole or not at all (#103)", 
   elapsed <- fastest_elapsed(function() sat_add(sat_solver(), batch))
   limits <- seq(0.002, 2 * elapsed, length.out = 20)
 
-  outcomes <- character()
-  for (limit in limits) {
+  outcomes <- sweep_add(limits, function(limit) {
     s <- sat_solver()
     stopped <- with_time_limit(limit, sat_add(s, batch))
     clauses <- sat_n_clauses(s)
     expect_true(clauses %in% c(0, full))
     expect_true(stopped || clauses == full)
-    outcomes <- c(outcomes, if (clauses == 0) "none" else "whole")
-  }
-  expect_true(all(c("none", "whole") %in% outcomes))
+    if (clauses == 0) "none" else "whole"
+  })
+  expect_true(
+    all(c("none", "whole") %in% outcomes),
+    info = paste(names(table(outcomes)), table(outcomes), collapse = ", ")
+  )
 })
 
 test_that("an interrupted sat_solutions() keeps every model it blocked (#104)", {
