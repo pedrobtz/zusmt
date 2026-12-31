@@ -83,7 +83,7 @@ static void invalidate(zusat_handle *h) {
 /* Raises an R error of class c(cls, "zusmt_error"), through the R helper
    the SMT half uses, so the condition's call is the function the user
    called. Longjmps. */
-static void NORET sat_condition(const char *cls, const char *fmt, ...) {
+NORET static void sat_condition(const char *cls, const char *fmt, ...) {
   char msg[1024];
   va_list ap;
   va_start(ap, fmt);
