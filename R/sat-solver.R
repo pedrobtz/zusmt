@@ -190,6 +190,9 @@ as_variables <- function(x, arg = "vars") {
 #' already learned.
 #'
 #' The underlying solver is released when the handle is garbage collected.
+#' A solver lives in the session that created it: one saved with
+#' [saveRDS()] or [save()] comes back without its solver, and every call on
+#' it is an error.
 #'
 #' @param formula Optional list of clauses to seed the solver with, as in
 #'   [sat_add()]. Equivalent to creating an empty solver and adding them.
@@ -216,13 +219,26 @@ sat_solver <- function(formula = NULL) {
 
 #' @export
 print.zusmt_sat_solver <- function(x, ...) {
-  cat(sprintf("<zusmt_sat_solver> %s\n", sat_signature()))
-  if (!.Call(zusat_usable, x)) {
-    cat("  unusable: CaDiCaL refused a call part-way through\n")
+  # Both counts are read before anything is printed, so a handle that cannot
+  # answer prints one line saying why, rather than its header and then an
+  # error: one restored by readRDS() has no address (#114), and one CaDiCaL
+  # refused a call on part-way through is refused by every call (#99).
+  counts <- tryCatch(
+    list(vars = sat_n_vars(x), clauses = sat_n_clauses(x)),
+    error = function(e) e
+  )
+  if (inherits(counts, "error")) {
+    reason <- if (inherits(counts, "zusmt_sat_unusable")) {
+      "CaDiCaL refused a call part-way through"
+    } else {
+      conditionMessage(counts)
+    }
+    cat(sprintf("<zusmt_sat_solver> (unusable: %s)\n", reason))
     return(invisible(x))
   }
-  cat(sprintf("  variables:      %d\n", sat_n_vars(x)))
-  cat(sprintf("  active clauses: %s\n", format(sat_n_clauses(x))))
+  cat(sprintf("<zusmt_sat_solver> %s\n", sat_signature()))
+  cat(sprintf("  variables:      %d\n", counts$vars))
+  cat(sprintf("  active clauses: %s\n", format(counts$clauses)))
   invisible(x)
 }
 

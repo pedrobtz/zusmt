@@ -309,9 +309,14 @@ test_that("a forked child cannot write to or close the parent's proof (#60)", {
   expect_match(in_child(sat_solve(s)), "forked")
   expect_match(in_child(sat_add(s, c(1, 2))), "forked")
   expect_match(in_child(sat_simplify(s)), "forked")
+  expect_match(in_child(sat_constrain(s, 1)), "forked")
+  # Past the variables the solver has, so the reserve would declare some.
+  expect_match(in_child(sat_reserve(s, 1000)), "forked")
 
   # The parent's proof is untouched, and is the unforked run's.
   expect_equal(sat_status(sat_solve(s)), "unsat")
+  # Concluding needs a finished solve, so it is tried after the parent's.
+  expect_match(in_child(sat_conclude(s)), "forked")
   sat_close_proof(s)
   expect_identical(
     readBin(path, "raw", file.size(path) + 1L),

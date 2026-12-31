@@ -166,3 +166,29 @@ test_that("an enumeration leaves no limit pending, whatever its limit (#105)", {
     expect_length(.Call(zusat_limits_pending, s), 0L)
   }
 })
+
+test_that("a limit consumed by sat_solve() or sat_simplify() does not bound sat_solutions() (#116)", {
+  # A limit lasts one solve. One spent by an earlier sat_solve() or
+  # sat_simplify() must not be applied again to the enumeration after it,
+  # or the pigeonhole below stops as unknown on its first conflict.
+  shifted <- lapply(pigeonhole(7, 6), function(clause) c(1, clause + sign(clause)))
+
+  solved <- sat_solver(shifted)
+  sat_limit(solved, "conflicts", 0)
+  sat_solve(solved)
+  sols <- sat_solutions(solved, vars = 1)
+  expect_identical(sat_n_solutions(sols), 1L)
+  expect_true(sat_complete(sols))
+
+  # For sat_simplify(), variable 1 must not be pure: in `shifted` it is, so
+  # inprocessing eliminates it with every clause it is in, and the
+  # enumeration then needs no conflicts with or without a limit. The extra
+  # clause keeps it, and the first model (1 and 44 true) still costs none.
+  kept <- c(shifted, list(c(-1, 44)))
+  simplified <- sat_solver(kept)
+  sat_limit(simplified, "conflicts", 0)
+  expect_identical(sat_simplify(simplified), "unknown")
+  sols <- sat_solutions(simplified, vars = 1)
+  expect_identical(sat_n_solutions(sols), 1L)
+  expect_true(sat_complete(sols))
+})

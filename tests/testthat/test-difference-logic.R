@@ -90,7 +90,7 @@ test_that("random problems agree with QF_LIA/QF_LRA, or are refused", {
   # half of them difference constraints. Every answer must match the general
   # solver, every model must satisfy the input, and only non-difference input
   # may be refused.
-  set.seed(29)
+  withr::local_seed(29)
   vars <- c("x1", "x2", "x3")
   num <- function(k, real) {
     s <- if (real) paste0(abs(k), ".0") else as.character(abs(k))

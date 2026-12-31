@@ -140,6 +140,11 @@
   `write_dimacs()` likewise writes the same bytes everywhere: comments in
   UTF-8, which a C session wrote as `<U+00E9>` escapes, and lines ending in
   a line feed, where Windows wrote a carriage return too.
+* `print()` of a SAT solver restored by `readRDS()`, `load()` or
+  `unserialize()` now reports in one line that the handle is no longer
+  valid, instead of printing its header and then failing (#114). A solver
+  does not survive serialization, and every other call on such a copy is an
+  error, as before.
 
 # zusmt 0.1.0
 
