@@ -167,9 +167,40 @@ test_that("a corrupted compressed stream is refused", {
   }
 })
 
+test_that("a gzip stream damaged so that it never ends is refused", {
+  # fixtures/never-ends.cnf.gz is a gzipped 5,000-clause chain with one bit
+  # flipped in its last block. The gzip connection then never reaches the
+  # end of the stream, so it never checks the CRC, and decodes the right
+  # number of bytes with no warning: the trailer's length matches too. Only
+  # the CRC tells.
+  path <- test_path("fixtures", "never-ends.cnf.gz")
+  expect_error(read_dimacs(path), "length or CRC", class = "zusmt_dimacs_corrupt")
+})
+
+test_that("a gzip trailer must record the CRC and length of what was read", {
+  text <- chain_cnf(200L)
+  bytes <- file_bytes(compress_to_temp(text, "gzip"))
+  out <- charToRaw(text)
+  n <- length(bytes)
+  expect_true(gzip_trailer_matches(bytes, out))
+
+  crc <- bytes
+  crc[n - 7L] <- xor(crc[n - 7L], as.raw(1))
+  expect_false(gzip_trailer_matches(crc, out))
+
+  # A trailer claiming 4 GiB: memDecompress() would size its buffer from it.
+  huge <- bytes
+  huge[(n - 3L):n] <- as.raw(0xff)
+  expect_false(gzip_trailer_matches(huge, out))
+  expect_error(read_dimacs(write_bytes_to_temp(huge)), class = "zusmt_dimacs_corrupt")
+
+  expect_false(gzip_trailer_matches(bytes[1:10], raw()))
+})
+
 test_that("bytes after a gzip or bzip2 stream are refused, not dropped", {
-  # memDecompress() stops at the end of the first gzip member or bzip2
-  # stream; what follows would be lost without a word.
+  # memDecompress() stops at the end of the first bzip2 stream, and the
+  # connections skip bytes after the last member; either way something
+  # would be lost without a word.
   one <- chain_cnf(200L)
   for (type in c("gzip", "bzip2")) {
     bytes <- file_bytes(compress_to_temp(one, type))

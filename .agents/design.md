@@ -132,17 +132,29 @@ Compressed files stay readable. `file()` decompressed gzip, bzip2, xz and
 zstd without the documentation saying so, and benchmark sets ship `.cnf.xz`,
 so refusing them would break working code. What changes is that the stream
 must decode completely. R has no one reader that checks every format, so each
-format uses the one that does: `memDecompress()` for gzip, bzip2 and zstd,
-whose truncation and CRC errors it reports, and the `xzfile()` connection for
-xz, which warns where `memDecompress()` returns a truncated stream in part. A
-warning while decoding is an error.
+format uses one that does, and a warning while decoding is an error:
+
+- bzip2 and zstd: `memDecompress()`, which reports their truncation and CRC
+  errors.
+- xz: the `xzfile()` connection, which warns where `memDecompress()` returns
+  a truncated stream in part.
+- gzip: the `gzfile()` connection, then the file's trailer. The connection
+  checks a member's CRC only if it reaches the member's end, so a stream cut
+  short, or damaged so that it never ends, decodes in part with no warning.
+  The trailer holds the CRC-32 and the length of the content. R's only CRC-32
+  is the one `gzfile()` writes, so the decoded bytes are compressed again at
+  level 1 and the two trailers compared. `memDecompress()` is not used for
+  gzip at all. Built with libdeflate, it sizes its buffer from the trailer,
+  so a trailer claiming 4 GiB asks for 4 GiB, and on some damaged streams it
+  retried for over four minutes before failing.
 
 A gzip or bzip2 file with anything after its first stream is refused. That
 covers concatenated members (`cat a.gz b.gz`, pbzip2's output) as well as
-trailing garbage: `memDecompress()` ignores what follows the first stream, and
-the connections that read every member check none of them, so the later
-members cannot be verified. The check compares the two readers' output and,
-for gzip, the trailer's length. Users decompress such files first.
+trailing garbage. For bzip2, `memDecompress()` ignores what follows the
+first stream, and the connection that reads every stream checks none of
+them, so the two readers' output must agree. For gzip, the trailer is the
+last member's alone, so it does not match the whole content. Users
+decompress such files first.
 
 The leniency the documentation promises is unchanged. A header that disagrees
 with the body and a final clause without its `0` are still read, because

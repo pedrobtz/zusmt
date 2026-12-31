@@ -170,9 +170,11 @@ dimacs_bytes <- function(path) {
       sprintf("%s is not a complete %s stream: %s", basename(path), type, why)
     )
   }
-  # Each reader catches what the other misses. memDecompress() checks gzip's
-  # and bzip2's lengths and CRCs, and zstd's frames, but returns a truncated
-  # xz stream in part, with no error. The xz connection warns on truncation.
+  # No one reader checks every format, so each format uses one that does.
+  # memDecompress() checks bzip2's CRCs and zstd's frames, but returns a
+  # truncated xz stream in part, and on gzip it sizes its buffer from the
+  # file's own trailer and can retry for minutes on a damaged stream. The xz
+  # connection checks xz; gzip has a check of its own below.
   decode <- function(expr) {
     tryCatch(
       expr,
@@ -181,35 +183,51 @@ dimacs_bytes <- function(path) {
     )
   }
   out <- decode(
-    if (type == "xz") {
-      read_all_bytes(xzfile(path, "rb"))
-    } else {
+    switch(
+      type,
+      gzip = read_all_bytes(gzfile(path, "rb")),
+      xz = read_all_bytes(xzfile(path, "rb")),
       memDecompress(bytes, type)
-    }
+    )
   )
 
-  if (type %in% c("gzip", "bzip2")) {
-    # memDecompress() decodes only the first gzip member or bzip2 stream and
-    # ignores what follows, so a second one appended to the file would be
-    # dropped without a word. The connections read every member but check
-    # none of them, so the two must agree.
-    streamed <- decode(
-      read_all_bytes(
-        if (type == "gzip") gzfile(path, "rb") else bzfile(path, "rb")
-      )
-    )
-    # A gzip file ends with the size of what it holds, modulo 2^32. Bytes
-    # after the member, which both readers skip, break that.
-    trailer <- utils::tail(bytes, 4L)
-    isize <- sum(as.integer(trailer) * 256^(0:3))
-    if (
-      !identical(streamed, out) ||
-        (type == "gzip" && isize != length(out) %% 2^32)
-    ) {
+  if (type == "gzip" && !gzip_trailer_matches(bytes, out)) {
+    corrupt(paste(
+      "its length or CRC is not the one it records:",
+      "it is cut short, damaged, or has a second member"
+    ))
+  }
+  if (type == "bzip2") {
+    # memDecompress() decodes only the first bzip2 stream and ignores what
+    # follows, so a second one appended to the file would be dropped without
+    # a word. The connection reads every stream but checks none, so the two
+    # must agree.
+    streamed <- decode(read_all_bytes(bzfile(path, "rb")))
+    if (!identical(streamed, out)) {
       corrupt("it has more after its first stream; decompress it first")
     }
   }
   out
+}
+
+# The gzip connection checks a member's CRC only when it reaches the member's
+# end, so a stream cut short, or damaged so that it never ends, reads in part
+# with no warning. A gzip file ends with the CRC-32 and the length, modulo
+# 2^32, of what it holds. R's only CRC-32 is the one gzfile() writes, so the
+# decoded bytes are compressed again, at the fastest level, and the two
+# trailers compared. A second member, which the connection reads, fails too:
+# the trailer is the last member's alone.
+gzip_trailer_matches <- function(bytes, out) {
+  if (length(bytes) < 18L) {
+    return(FALSE)
+  }
+  again <- tempfile(fileext = ".gz")
+  on.exit(unlink(again))
+  con <- gzfile(again, "wb", compression = 1L)
+  writeBin(out, con)
+  close(con)
+  recorded <- utils::tail(bytes, 8L)
+  identical(utils::tail(read_all_bytes(file(again, "rb")), 8L), recorded)
 }
 
 compression_of <- function(bytes) {
