@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   R-CMD-check:
-    uses: pedrobtz/r-actions/.github/workflows/r-cmd-check.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/r-cmd-check.yml@tier-gate
     with:
       # Quick on a pull request (one Ubuntu leg and clang23); the full set,
       # nold and nosuggests included, weekly, on dispatch and under full-ci.

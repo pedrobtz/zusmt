@@ -35,7 +35,7 @@ jobs:
   # If configure ever reports GMP missing on a runner where GMP is installed,
   # CXXnnSTD is the first thing to suspect.
   sanitizers:
-    uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@tier-gate
     with:
       asan: true
       # quick skips the ASan containers; UBSan runs on every push.
@@ -79,7 +79,7 @@ jobs:
       asan-containers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["clang-asan", "gcc-asan"]' || '["clang-asan"]' }}
 
   valgrind:
-    uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@tier-gate
     with:
       # quick skips valgrind; the weekly schedule, a dispatch and a full-ci
       # pull request run it.
@@ -103,7 +103,7 @@ jobs:
         MAKEFLAGS=-j4
 
   lto:
-    uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/lto.yml@tier-gate
     with:
       env: |
         MAKEFLAGS=-j4
@@ -115,7 +115,7 @@ jobs:
   # branch with `gh workflow run native-checks.yml --ref <branch>` before a
   # release or a PROTECT or finalizer change.
   gctorture:
-    uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@tier-gate
     with:
       profile: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'quick' }}
       # Inverted, because `cond && 0 || 10` is always 10: an expression
@@ -176,7 +176,7 @@ jobs:
   # 14.2 minutes on zusmt#50 building on one core; r-actions v1.60.0's env
   # input builds it on four (5.8 minutes).
   rchk:
-    uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/rchk.yml@tier-gate
     with:
       system-packages: libgmp-dev
       env: |
