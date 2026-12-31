@@ -473,22 +473,44 @@ static int terminate_cb(void *state) {
 /* ------------------------------------------------------------------ */
 /* Clause input                                                        */
 
-SEXP zusat_add_clause(SEXP xptr, SEXP lits) {
+/* A whole batch in one call, so an interrupt or a setTimeLimit() error,
+   which R raises only between evaluations, lands before the first clause or
+   after the last (#103). Everything that can fail is checked first. `aux`,
+   if not NULL, is the solver's auxiliary ranges with the batch's own added,
+   bound once the clauses are in: sat_solver() creates the binding, so
+   rebinding it allocates nothing and cannot fail. */
+SEXP zusat_add_clauses(SEXP xptr, SEXP clauses, SEXP aux) {
   zusat_handle *h = handle_from(xptr);
-  if (TYPEOF(lits) != INTSXP)
-    Rf_error("clause must be an integer vector");
-
-  R_xlen_t n = XLENGTH(lits);
-  const int *p = INTEGER(lits);
-  check_lits(p, n);
+  if (TYPEOF(clauses) != VECSXP)
+    Rf_error("clauses must be a list");
+  R_xlen_t m = XLENGTH(clauses);
+  for (R_xlen_t j = 0; j < m; j++) {
+    SEXP lits = VECTOR_ELT(clauses, j);
+    if (TYPEOF(lits) != INTSXP)
+      Rf_error("clause must be an integer vector");
+    check_lits(INTEGER(lits), XLENGTH(lits));
+  }
+  SEXP state = R_ExternalPtrProtected(xptr);
+  SEXP sym = Rf_install("aux");
+  if (aux != R_NilValue &&
+      (TYPEOF(aux) != INTSXP || TYPEOF(state) != ENVSXP ||
+       R_existsVarInFrame(state, sym) == FALSE))
+    Rf_error("auxiliary ranges must be an integer matrix for a solver's state");
   check_proof_owner(h);
 
   invalidate(h);
   enter(h);
-  for (R_xlen_t i = 0; i < n; i++)
-    ccadical_add(h->solver, p[i]);
-  ccadical_add(h->solver, 0); /* terminate clause */
+  for (R_xlen_t j = 0; j < m; j++) {
+    SEXP lits = VECTOR_ELT(clauses, j);
+    R_xlen_t n = XLENGTH(lits);
+    const int *p = INTEGER(lits);
+    for (R_xlen_t i = 0; i < n; i++)
+      ccadical_add(h->solver, p[i]);
+    ccadical_add(h->solver, 0); /* terminate clause */
+  }
   leave(h);
+  if (aux != R_NilValue)
+    Rf_defineVar(sym, aux, state);
 
   return R_NilValue;
 }

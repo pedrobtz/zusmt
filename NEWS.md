@@ -56,6 +56,12 @@
   LRAT checker accepted the proof. A VeriPB proof, which had the same fault
   and no header line, is refused with an error of class
   `zusmt_sat_unsupported_proof`.
+* An interrupt or a `setTimeLimit()` error during `sat_add()` of a list, or
+  during `sat_at_most()`, `sat_at_least()` or `sat_exactly()`, now leaves
+  the solver with the whole batch or none of it (#103). The clauses went in
+  one call each, so a stop between two left part of a constraint added and
+  its auxiliary variables unrecorded, and a later `sat_add()` could use
+  them. A batch and its auxiliary range now go in one call.
 * Deep input no longer crashes R by overflowing the C stack (#93). The solver
   takes 10,000 levels of nesting, or fewer where the C stack is small, and
   past that `smt_assert()`, `smt_unsat_core()` and the other `smt_*()`

@@ -219,3 +219,23 @@ The oracle is an LRAT checker in R (`tests/testthat/helper-sat-lrat.R`),
 independent of CaDiCaL and of the renumbering, that checks every step hint
 by hint against `write_dimacs()` numbering; `lrat-check` from the drat-trim
 repository runs too when it is on the PATH.
+
+## A batch add under an interrupt
+
+Settled on 31 December 2026 by #103.
+
+R raises an interrupt, and a `setTimeLimit()` error, only between
+evaluations, never inside a `.Call`. So a batch is atomic if it is one
+`.Call`: `add_clauses()` passes the whole list to `zusat_add_clauses()`,
+which checks every clause first and then adds them all. A cardinality
+encoding passes its auxiliary range in the same call, and the C side binds
+it in the solver's R environment once the clauses are in. `sat_solver()`
+creates that binding, so rebinding it allocates nothing and cannot fail
+between the clauses and the range.
+
+The documented terminal state is the batch whole or not at all, with the
+solver usable either way. The issue's other option, recording the range
+first and rolling back on an error, was not taken: CaDiCaL cannot remove an
+original clause, so there would be nothing to roll back to. A batch of
+millions of clauses is not interruptible while it is added, which is the
+price; each clause costs a few CaDiCaL calls, so it is seconds at most.

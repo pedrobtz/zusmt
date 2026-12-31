@@ -116,10 +116,10 @@ aux_ranges <- function(solver) {
   if (is.null(ranges)) matrix(integer(), ncol = 2L) else ranges
 }
 
-record_aux <- function(solver, from, to) {
-  state <- solver_state(solver)
-  state$aux <- rbind(aux_ranges(solver), c(as.integer(from), as.integer(to)))
-  invisible(solver)
+# The ranges with one more appended, for add_clauses() to bind once the
+# encoding's clauses are in.
+with_aux <- function(solver, from, to) {
+  rbind(aux_ranges(solver), c(as.integer(from), as.integer(to)))
 }
 
 # Refuse a user literal over an auxiliary variable. An encoding allocates its
@@ -153,10 +153,12 @@ check_not_aux <- function(solver, lits, arg) {
 
 # Add already-validated clauses. Internal: sat_solutions() blocks models over
 # auxiliary variables too, which a user call must not do.
-add_clauses <- function(solver, clauses) {
-  for (cl in clauses) {
-    .Call(zusat_add_clause, solver, cl)
-  }
+#
+# One .Call for the batch and, if given, its auxiliary ranges `aux`: an R
+# loop of one .Call per clause let an interrupt between two leave part of a
+# batch added and its auxiliaries unrecorded (#103).
+add_clauses <- function(solver, clauses, aux = NULL) {
+  .Call(zusat_add_clauses, solver, clauses, aux)
   invisible(solver)
 }
 
@@ -202,7 +204,10 @@ as_variables <- function(x, arg = "vars") {
 #' sat_add(s, -2)
 #' sat_solve(s)
 sat_solver <- function(formula = NULL) {
-  solver <- .Call(zusat_solver_new, new.env(parent = emptyenv()))
+  state <- new.env(parent = emptyenv())
+  # bound here so that add_clauses() only ever rebinds it
+  state$aux <- matrix(integer(), ncol = 2L)
+  solver <- .Call(zusat_solver_new, state)
   if (!is.null(formula)) {
     sat_add(solver, formula)
   }
@@ -227,8 +232,9 @@ print.zusmt_sat_solver <- function(x, ...) {
 #' "variable i is true", a negative number `-i` is its negation. No
 #' terminating zero is needed; it is added internally.
 #'
-#' Every clause is checked before any is added, so an error part-way through
-#' a list leaves the solver as it was.
+#' Every clause is checked before any is added, and a list is added in one
+#' call, so an error or an interrupt part-way through it leaves the solver as
+#' it was.
 #'
 #' @param solver A `zusmt_sat_solver` from [sat_solver()].
 #' @param x Either one clause, as a numeric vector of non-zero literals, or
