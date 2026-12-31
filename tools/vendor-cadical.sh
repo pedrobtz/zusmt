@@ -28,7 +28,7 @@ cp "$TMP"/cadical/src/*.cpp "$TMP"/cadical/src/*.hpp \
 #   ipasir.cpp                -> IPASIR symbols we do not want in the .so
 rm -f "$DEST/cadical.cpp" "$DEST/mobical.cpp" "$DEST/ipasir.cpp" "$DEST/ipasir.h"
 
-cp "$TMP/cadical/LICENSE" "$PKG_ROOT/inst/CADICAL_LICENSE"
+cp "$TMP/cadical/LICENSE" "$DEST/LICENSE"
 
 # ---------------------------------------------------------------- test corpus
 # CaDiCaL's own regression instances, used by tests/testthat/test-sat-corpus.R.

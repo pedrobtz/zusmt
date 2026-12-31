@@ -8,4 +8,4 @@ patch_rules	tools/patches/opensmt.sh sha256=d801f01a2c30c482590bb3406997a2a0bf03
 generated	parsers/smt2new/smt2newparser.cc, smt2newparser.hh, smt2newlexer.cc
 bison	bison (GNU Bison) 3.8.2
 flex	flex 2.6.4 Apple(flex-35)
-files	265
+files	266

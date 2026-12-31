@@ -30,13 +30,13 @@ information is harder to debug when it fails on a platform we cannot test.
 
 `src/vendor/opensmt/` contains OpenSMT v2.9.2 (commit 34bc1b8), which is MIT
 licensed, as is this package. The bundled copyright notices, OpenSMT's and
-those of the MiniSat code inside it, are reproduced in `LICENSE.note`, and
+those of the MiniSat code inside it, are in `src/vendor/opensmt/LICENSE` and `src/vendor/opensmt/minisat/LICENSE`, reproduced in `inst/COPYRIGHTS`, and
 the OpenSMT authors are credited in `Authors@R` as contributors and
 copyright holders.
 
 `src/vendor/cadical/` contains the CaDiCaL SAT solver 3.1.1 (commit
 `601d873`), by Armin Biere and colleagues, which is MIT licensed. Its
-licence is in `inst/CADICAL_LICENSE` and `LICENSE.note`, its seven
+licence is in `src/vendor/cadical/LICENSE` and `inst/COPYRIGHTS`, its seven
 copyright holders are credited in `Authors@R`, and `inst/COPYRIGHTS` records
 both bundled trees. It is bundled because there is no CaDiCaL system package
 on the platforms CRAN builds for.

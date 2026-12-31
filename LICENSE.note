@@ -67,7 +67,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Files: src/vendor/cadical/**, inst/extdata/cadical/**
 Origin: https://github.com/arminbiere/cadical (version 3.1.1, tag rel-3.1.1)
-Copyright and license (also in inst/CADICAL_LICENSE):
+Copyright and license (upstream's file is src/vendor/cadical/LICENSE):
 
 MIT License
 

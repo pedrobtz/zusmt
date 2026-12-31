@@ -62,6 +62,10 @@ rm -rf "${vendor}"
 mkdir -p "${vendor}"
 (cd "${tmp}/osmt/src" && tar cf - .) | (cd "${vendor}" && tar xf -)
 
+# Upstream's licence sits at the repository root, outside src/, so it is
+# copied in verbatim; minisat/LICENSE already comes with src/.
+cp "${tmp}/osmt/LICENSE" "${vendor}/LICENSE"
+
 for d in ${PRUNE}; do
   echo "==> pruning ${d}/"
   rm -rf "${vendor:?}/${d}"

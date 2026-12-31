@@ -32,7 +32,7 @@ EOF
   printf 'upstream: %s\n' "$(field upstream)"
   printf 'tag:      %s\n' "$(field version)"
   printf 'commit:   %s\n' "$(field commit)"
-  printf 'licence:  LICENSE.note (MIT, OpenSMT and the MiniSat inside it)\n'
+  printf 'licence:  src/vendor/opensmt/LICENSE and src/vendor/opensmt/minisat/LICENSE (MIT)\n'
   printf 'patches:  tools/patches/opensmt.sh sha256=%s\n' "$(sha tools/patches/opensmt.sh)"
   printf 'files:    tools/vendor/manifest.tsv, tools/vendor/checksums.sha256\n'
   printf '\n'
@@ -40,7 +40,7 @@ EOF
   awk -F '\t' 'NR == 2 {
     printf "tree:     %s\nupstream: %s\ntag:      %s\ncommit:   %s\n", $6, $2, $3, $4
   }' tools/vendor/cadical/manifest.tsv
-  printf 'licence:  inst/CADICAL_LICENSE (MIT)\n'
+  printf 'licence:  src/vendor/cadical/LICENSE (MIT)\n'
   printf 'patches:  tools/patches/cadical.sh sha256=%s\n' "$(sha tools/patches/cadical.sh)"
   printf 'files:    tools/vendor/cadical/manifest.tsv, tools/vendor/cadical/checksums.sha256\n'
 }

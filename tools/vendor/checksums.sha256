@@ -1,4 +1,5 @@
 723aa6fd42e8063580425d38f42ab8662025211a0192fb635131686f2e9ec558  src/vendor/opensmt/CMakeLists.txt
+6de409da3095a7ed2a9b6f901bada0ddb24380db78449888fd1c17c42ec71c99  src/vendor/opensmt/LICENSE
 43c24ef755608d3d6ff76c3e0b950c5d2d95c07819e64aba248e170b96d577ee  src/vendor/opensmt/api/CMakeLists.txt
 63652963c85a0b04be01a1d8f230ddf256214c767fb7b7d37ad2820a2c33d682  src/vendor/opensmt/api/DimacsParser.h
 3d28739972702c5424ef1eeb2e0a18d0694da4be7ae14fb4ceef27e0c387fbb1  src/vendor/opensmt/api/Interpret.cc
